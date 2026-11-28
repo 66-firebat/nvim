@@ -165,7 +165,9 @@ end
 -- =============================================================================
 
 --- Return a map { [lnum] = "<markchar>" } for marks a-zA-Z on their lines.
---- The LAST mark placed wins; tracked by M._last_mark (synchronous, per-buffer).
+--- The LAST mark placed wins, determined purely by iteration order below
+--- (a..z then A..Z).  No extra state is kept: the live marks are the single
+--- source of truth, so `:delmarks` clears the gutter immediately.
 function M.build_mark_map()
   local map = {}
   local cur_buf = vim.api.nvim_get_current_buf()
@@ -185,37 +187,20 @@ function M.build_mark_map()
   for c = 97, 122 do put(string.char(c)) end
   for c = 65, 90 do put(string.char(c)) end
 
-  -- Recency: the single most recently set mark wins on ITS line, but only if
-  -- it was set in THIS buffer (no cross-buffer contamination).
-  if M._last_mark and M._last_buf == cur_buf then
-    map[M._last_mark_line] = M._last_mark
-  end
-
   return map
 end
 
--- Most recently set mark: char + its line + its buffer (synchronous).
-M._last_mark = nil
-M._last_mark_line = nil
-M._last_buf = nil
-
 --- Set a mark, deleting any existing mark with the same name FIRST so there is
---- never a stale/duplicate mark.  Records recency synchronously.
+--- never a stale/duplicate mark.
 function M.set_mark()
   local ch = vim.fn.nr2char(vim.fn.getchar())
   if ch == "\27" or ch == "" then
     return
   end
-  local row = vim.api.nvim_win_get_cursor(0)[1]
-  local buf = vim.api.nvim_get_current_buf()
   -- Delete any existing mark with this name (global + local shada entries).
   pcall(vim.cmd, "delmarks " .. ch)
   -- Set the fresh mark at the cursor.
   vim.cmd("normal! m" .. ch)
-  -- Record the most-recently set mark synchronously (buffer-scoped).
-  M._last_mark = ch
-  M._last_mark_line = row
-  M._last_buf = buf
   -- Defer the redraw to AFTER the keymap callback fully completes; a redraw
   -- inside a getchar()-consuming mapping may not flush immediately.
   vim.schedule(function()
@@ -481,7 +466,8 @@ function M.jump()
   end
 
   -- Record current position to the jumplist (so C-o returns here).
-  vim.cmd("normal! m'")
+  -- (No `normal! m'`: the native jumplist is orphaned; the custom ring is the
+  -- single source of truth.)
   local ok, jump = pcall(require, "config.jumplist")
   if ok and jump and jump.push then jump.push() end
 
@@ -609,9 +595,8 @@ function M.debug_marks()
   local line = vim.fn.line(".")
   local map = M.build_mark_map()
   print(string.format(
-    "line %d: mark=%q, _last_mark=%q, _last_line=%s, _last_buf=%s, cur_buf=%s",
-    line, tostring(map[line]), tostring(M._last_mark),
-    tostring(M._last_mark_line), tostring(M._last_buf),
+    "line %d: mark=%q, cur_buf=%s",
+    line, tostring(map[line]),
     tostring(vim.api.nvim_get_current_buf())))
 end
 

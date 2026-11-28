@@ -159,7 +159,6 @@ vim.keymap.set({ "n", "x", "o" }, "\\", ";", { noremap = true, desc = "Repeat la
 -- Use the static single-char labels to jump to a line in the statuscolumn.
 -- (Replaces the old vai.nvim jump; see lua/config/statuscolumn.lua)
 vim.keymap.set({ "n", "x", "v" }, ";", function()
-  vim.cmd("normal! m'")
   require("config.statuscolumn").jump()
 end, { noremap = true, desc = "[statuscolumn]: static-label line jump" })
 

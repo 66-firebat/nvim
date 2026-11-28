@@ -108,6 +108,10 @@ return {
       highlight = {
         backdrop = false, -- don't dim non-matching text during flash
       },
+      -- Do NOT write to Neovim's native jumplist from flash.  C-o/C-i drive the
+      -- custom GLOBAL ring (config/jumplist.lua) which is our single source of
+      -- truth; flash doing `normal! m'` would feed an orphaned second ring.
+      jump = { jumplist = false },
       modes = {
         search = {enabled = true},
         char = {

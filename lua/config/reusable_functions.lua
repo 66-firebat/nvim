@@ -522,8 +522,10 @@ end
 --- when a match is chosen, sync the shared `/` register + search history.
 --- This is the existing `f` mapping extracted verbatim.
 function M.flash_jump_f()
-  vim.cmd("normal! m'")
   -- Record the pre-jump position in the global ring (so C-o returns here).
+  -- NOTE: we do NOT run `normal! m'` — the native jumplist is orphaned (C-o/C-i
+  -- drive the custom global ring only), so writing it here would be a redundant
+  -- second jump ring.  The custom ring is the single source of truth.
   local ok, jump = pcall(require, "config.jumplist")
   if ok and jump and jump.push then jump.push() end
 

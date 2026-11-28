@@ -277,28 +277,36 @@ surface (`popup`, `enable_virt`, `disable_virt`, `toggle_virt`, `is_virt_enabled
 
 ---
 
-## 4. Jump ring — add the remaining custom jumps that skip `jump.push()`
+## 4. Jump ring — record the remaining custom jumps
 
-The custom global jump ring (`config/jumplist.lua`) is the single source of
-truth for `C-o`/`C-i`. The native jumplist is intentionally left orphaned
-(Option B). The following **custom** jump bindings do **not** call
-`jump.push()`, so `C-o` cannot return from them. Add a `jump.push()` (record
-the *origin* before the jump) to each:
+The custom jump history (`config/jumplist.lua`) is now a **unique FIFO queue + a
+pointer**: exact-duplicate positions are collapsed, both the jump **origin** and
+**destination** are recorded, and `C-o`/`C-i` only move the pointer (they never
+reorder). Recording a jump means:
+
+- `require("config.jumplist").push()` / `.push_entry(origin)` **before** the jump
+  (records the origin), and
+- `require("config.jumplist").arrive()` **after** the jump (records the
+  destination).
+
+The following **custom** jumps currently record nothing, so `C-o` cannot return
+from them. For each, wrap it so it does `push()`/`push_entry(origin)` before and
+`arrive()` after (flash jumps need a custom `action`, mirroring
+`M.flash_jump_f`):
 
 - **Operator-pending flash `f`** — `df` / `yf` / `cf`, bound in `keymaps.lua`
   to `M.flash_motion` (`lua/config/reusable_functions.lua`). It calls
-  `require("flash").jump({ mode = "char" })` with no push. Add the same
-  origin-recording that `M.flash_jump_f` does.
+  `require("flash").jump({ mode = "char" })` with no recording.
 - **Flash `/` (search)** — bound in `lua/plugins/extra.lua` (`keys`).
 - **Flash `r` (remote)** — `require("flash").remote()`.
 - **Flash `R` (treesitter search)** — `require("flash").treesitter_search()`.
 
-For these flash paths that use flash's **default** action, either wrap them in a
-function that calls `jump.push()` first, or wire flash's `on_jump` hook to push
-the origin (note: flash's own `jump.jumplist` is disabled,
-`extra.lua` `opts.jump.jumplist = false`, so it won't touch the native list).
+Note: this flash version has **no public `on_jump` hook** — record via a custom
+`action` (call `push_entry(origin)` before the move, `arrive()` after), the same
+pattern `M.flash_jump_f` already uses. flash's own `jump.jumplist` is disabled
+(`extra.lua`), so nothing is written to Neovim's native jumplist.
 
-Native Neovim jump motions (`G`, `gg`, `%`, `/`, `n`, `H`/`M`/`L`, marks,
-LSP jumps, etc.) are deliberately **not** captured (Option B trade-off); if that
-is ever wanted, it requires Option D (diffing `vim.fn.getjumplist()` into the
-custom ring).
+Native Neovim jump motions (`G`, `gg`, `%`, `/`, `n`, `H`/`M`/`L`, marks, LSP
+jumps, etc.) are deliberately **not** captured — the custom ring is the single
+source of truth. Capturing them would require diffing `vim.fn.getjumplist()`
+into the custom ring.

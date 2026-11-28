@@ -505,6 +505,19 @@ do
       vim.schedule(reanchor)
     end,
   })
+
+  -- Positional changes that do NOT fire CursorMoved but move the cursor's
+  -- SCREEN position (relative='cursor' floats do not auto-track these):
+  --   * WinScrolled  -> zz / zt / zb recenter, <C-e>/<C-y>, scroll animations
+  --   * WinResized   -> window resized (changes winline + the top/bottom half)
+  --   * VimResized   -> whole editor resized
+  -- Recompute winline() and re-anchor so the float stays glued to the cursor
+  -- and flips above/below correctly when it crosses the window midpoint.
+  api.nvim_create_autocmd({ "WinScrolled", "WinResized", "VimResized" }, {
+    callback = function()
+      vim.schedule(reanchor)
+    end,
+  })
 end
 
 -- React to mode changes immediately (without waiting for a cursor move):

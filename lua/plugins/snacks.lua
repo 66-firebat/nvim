@@ -285,12 +285,20 @@ return {
   -- scrub.  Patched here (eagerly) so it's in place before any buffer attaches.
   config = function(_, opts)
     require("snacks").setup(opts)
+
+    -- Exposed state variable for the math image HOVER feature.  Default ON.
+    -- Read by the hover() patch below and toggled via <leader>uj (see init).
+    if vim.g.snacks_math_hover == nil then
+      vim.g.snacks_math_hover = true
+    end
+
     local ok, doc = pcall(require, "snacks.image.doc")
     if ok and doc and not doc._user_hover_guard then
       doc._user_hover_guard = true
       local orig = doc.hover
       doc.hover = function(...)
-        if vim.fn.mode(true) ~= "n" then
+        -- Suppressed when the <leader>uj toggle is OFF, or outside Normal mode.
+        if vim.g.snacks_math_hover == false or vim.fn.mode(true) ~= "n" then
           if doc.hover_close then
             pcall(doc.hover_close)
           end
@@ -792,6 +800,35 @@ return {
         Snacks.toggle.inlay_hints():map("<leader>uh")
         Snacks.toggle.indent():map("<leader>ug")
         Snacks.toggle.dim():map("<leader>uD")
+        -- Toggle the snacks image math HOVER (reads/writes vim.g.snacks_math_hover,
+        -- the variable exposed by the image.math hover feature in snacks.lua config).
+        Snacks.toggle
+        .new({
+          id = "math_hover",
+          name = "Math Hover",
+          get = function()
+            return vim.g.snacks_math_hover ~= false
+          end,
+          set = function(state)
+            vim.g.snacks_math_hover = state
+            local ok, doc = pcall(require, "snacks.image.doc")
+            if not ok or not doc then
+              return
+            end
+            if state then
+              -- Re-render immediately if the cursor is on an equation.
+              vim.schedule(function()
+                if doc.hover then
+                  pcall(doc.hover)
+                end
+              end)
+            elseif doc.hover_close then
+              -- Close any visible hover float right away.
+              pcall(doc.hover_close)
+            end
+          end,
+        })
+        :map("<leader>uj")
       end,
     })
   end,

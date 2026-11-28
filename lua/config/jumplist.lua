@@ -1,19 +1,29 @@
 -- =============================================================================
---  jumplist.lua — global persisted jump ring (port of emacs/jumpring.el)
+--  jumplist.lua — global persisted jump history (port of emacs/jumpring.el)
 --
 --  A SINGLE jump history shared by ALL windows and buffers (unlike Neovim's
 --  native per-window jumplist).  Records jumps in every buffer type — normal
 --  files, terminals, oil, help — by hooking the explicit jump commands
---  (`f` flash, `;` statuscolumn jump, `s`/`S` search) via `jump.push()`.
+--  (`f` flash, `;` statuscolumn jump, `s`/`S` search, mark jumps).
 --
---  `C-o` / `C-i` navigate the ring backwards/forwards (bind these yourself).
---  The ring is persisted across sessions to a JSON file under
+--  MODEL (per design): a FIFO queue of UNIQUE positions (deduped by exact
+--  buffer+line+col) in first-arrival order, plus an integer POINTER (`M.idx`)
+--  that marks which entry the cursor is currently on.
+--
+--    * Both the jump ORIGIN and the DESTINATION are recorded (arriving at a
+--      destination is itself an entry).
+--    * `C-o` / `C-i` ONLY move the pointer (older / newer) — they never reorder
+--      or remove entries.  The list order is driven solely by arrivals.
+--
+--  The list is persisted across sessions to a JSON file under
 --  `vim.fn.stdpath("state")`, mirroring Emacs' savehist for `evil-jumps-history`.
 --
 --  API:
---      require("config.jumplist").push()       -- record current position
---      require("config.jumplist").backward()   -- step back  (C-o)
---      require("config.jumplist").forward()    -- step forward (C-i)
+--      require("config.jumplist").push()        -- record current pos (origin)
+--      require("config.jumplist").push_entry(e) -- record a captured origin
+--      require("config.jumplist").arrive()      -- record current pos (destination)
+--      require("config.jumplist").backward()    -- step older (C-o)
+--      require("config.jumplist").forward()     -- step newer (C-i)
 -- =============================================================================
 
 local M = {}
@@ -23,20 +33,17 @@ local function state_path()
   return vim.fn.stdpath("state") .. "/jumplist.json"
 end
 
--- The ring: a list of entries, newest FIRST.
--- Each entry: { bufnr = <number>, line = <number>, col = <number>, file = <string> }
+-- The list: entries in FIRST-ARRIVAL order (oldest at index 1, newest at tail).
+-- Deduped by exact (bufnr, line, col) — a position appears at most once.
+-- Each entry: { bufnr, line, col, file, win, sid }
 M.ring = {}
 
--- Index into M.ring (1-based) of the NEXT entry to jump to when navigating.
--- `M.pos` tracks where we are in the ring during back/forward traversal.
-M.pos = 0
+-- Pointer (1-based) into M.ring selecting the entry the cursor currently sits
+-- on, or nil when the current position isn't tracked.  `C-o`/`C-i` move it.
+M.idx = nil
 
--- The "home" position (where the cursor was before we started navigating
--- back with C-o).  Forward (C-i) returns here when pos reaches 0 again.
-M.destination = nil
-
--- Max ring length (Emacs evil-jumps-max-length defaults to 100).
-M.max_length = 100
+-- Max entries; trimmed from the FRONT (oldest) as new positions arrive.
+M.max_length = 66
 
 -- =============================================================================
 --  Serialization (JSON via vim.json)
@@ -112,8 +119,6 @@ function M.current_entry()
   }
 end
 
---- Drop entries whose file/path no longer exists (mirrors emacs
---- `evil--jumps-savehist-sync` which filters dead files before saving).
 --- Normalize a buffer name / path for comparison.
 local function norm_path(p)
   if not p or p == "" then
@@ -166,80 +171,94 @@ end
 --  Core API
 -- =============================================================================
 
---- Record the current position onto the ring (newest first).
---- Called before a jump (`f`, `;`, `s`, `S`) so `C-o` can return here.
-function M.push()
-  M.push_entry(M.current_entry())
+--- 1-based index of ENTRY in the list (exact bufnr+line+col match), or nil.
+---@param entry { bufnr: number, line: number, col: number }
+---@return integer?
+local function find_index(entry)
+  for i, e in ipairs(M.ring) do
+    if e.bufnr == entry.bufnr and e.line == entry.line and e.col == entry.col then
+      return i
+    end
+  end
+  return nil
 end
 
---- Push a SPECIFIC recorded position (an entry built by `current_entry()`).
---- Used to record the jump ORIGIN only after a jump actually happens (e.g. so a
---- cancelled flash does not leave a phantom entry).
----@param entry { bufnr: number, line: number, col: number, file: string }
-function M.push_entry(entry)
+--- Ensure ENTRY is in the list and point `M.idx` at it.
+--- If the exact position already exists, just move the pointer to it (unique
+--- set — no duplicate); otherwise append it as the newest and trim the oldest.
+---@param entry? { bufnr: number, line: number, col: number, file: string }
+local function ensure(entry)
   if not entry then
     return
   end
-  -- Avoid duplicate consecutive entries (same buffer+line+col).
-  if M.ring[1]
-    and M.ring[1].bufnr == entry.bufnr
-    and M.ring[1].line == entry.line
-    and M.ring[1].col == entry.col
-  then
+  local i = find_index(entry)
+  if i then
+    M.idx = i
     return
   end
-
-  table.insert(M.ring, 1, entry)
+  table.insert(M.ring, entry) -- append newest at the tail
   if #M.ring > M.max_length then
-    M.ring[#M.ring] = nil
+    table.remove(M.ring, 1) -- drop oldest (front)
   end
-  -- After a jump, the cursor sits at the DESTINATION (not in the ring).  The
-  -- ring's newest entry is where we came FROM, so pos=0 means "at destination".
-  -- backward() then advances to pos=1 (ring[1] = origin) first.
-  M.pos = 0
+  M.idx = #M.ring -- the just-appended entry
+end
+
+--- Record the current cursor position (as a jump origin).
+function M.push()
+  ensure(M.current_entry())
+end
+
+--- Record a SPECIFIC captured position (a jump origin).
+---@param entry? { bufnr: number, line: number, col: number, file: string }
+function M.push_entry(entry)
+  ensure(entry)
+end
+
+--- Record the current cursor position as a jump DESTINATION (arrival).
+--- Call this AFTER a jump completes, so `C-i` can walk forward to it and the
+--- destination is itself an entry in the list.
+function M.arrive()
+  ensure(M.current_entry())
 end
 
 --- Restore cursor to the given entry, recreating/opening its buffer if needed.
 local restore
 
---- Step backward through the ring (Emacs `C-o` / `evil-jump-backward`).
+--- Step OLDER through the list (Emacs `C-o` / `evil-jump-backward`).
+--- Only moves the pointer; never reorders.
 function M.backward()
-  if M.pos >= #M.ring then
+  if #M.ring == 0 then
     vim.notify("No previous jump", vim.log.levels.INFO)
     return
   end
-  -- On the first backward step, remember the current (destination) position so
-  -- that C-i can later return to it.
-  if M.pos == 0 then
-    M.destination = M.current_entry()
+  -- If the current position isn't tracked, start just past the newest entry so
+  -- the first step lands on it.
+  if M.idx == nil then
+    M.idx = #M.ring + 1
   end
-  -- Advance to the next-older entry and jump to it.
-  M.pos = M.pos + 1
-  M.jump_to(M.ring[M.pos])
+  if M.idx <= 1 then
+    vim.notify("No previous jump", vim.log.levels.INFO)
+    return
+  end
+  M.idx = M.idx - 1
+  M.jump_to(M.ring[M.idx])
 end
 
---- Step forward through the ring (Emacs `C-i` / `evil-jump-forward`).
+--- Step NEWER through the list (Emacs `C-i` / `evil-jump-forward`).
+--- Only moves the pointer; never reorders.
 function M.forward()
-  if M.pos <= 0 then
+  if #M.ring == 0 or M.idx == nil or M.idx >= #M.ring then
     vim.notify("No next jump", vim.log.levels.INFO)
     return
   end
-  M.pos = M.pos - 1
-  if M.pos == 0 then
-    -- Return to the destination we started from.
-    if M.destination then
-      restore(M.destination)
-    else
-      vim.notify("No next jump", vim.log.levels.INFO)
-    end
-    return
-  end
-  M.jump_to(M.ring[M.pos])
+  M.idx = M.idx + 1
+  M.jump_to(M.ring[M.idx])
 end
 
 --- Restore cursor to the given entry, recreating/opening its buffer if needed.
 --- Resolves the target by NAME/PATH first (NOT raw bufnr) so persisted jumps
 --- don't land in the wrong buffer after a restart (bufnrs are recycled).
+--- Prefers the originating window (same-session, same-tabpage, non-float).
 restore = function(entry)
   local ef = entry.file or ""
   local target
@@ -305,15 +324,16 @@ M.jump_to = restore
 --  Session persistence
 -- =============================================================================
 
---- Load the ring from disk on startup, filtering out dead files.
+--- Load the list from disk on startup, filtering out dead files.
 function M.load()
   deserialize()
   filter_dead()
-  -- After load, cursor is at "current" (destination), ring holds past positions.
-  M.pos = 0
+  -- We don't know where the cursor is relative to the loaded list, so the
+  -- pointer starts nil; the first `C-o` lands on the newest entry.
+  M.idx = nil
 end
 
---- Save the ring to disk (filter dead files first).
+--- Save the list to disk (filter dead files first).
 function M.save()
   filter_dead()
   serialize()

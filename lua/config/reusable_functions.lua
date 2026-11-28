@@ -113,6 +113,8 @@ function M.jump_to_mark(mode)
   if ok and jump and jump.push then jump.push() end
   -- Perform the mark jump: ` for exact column, ' for line start.
   vim.cmd("normal! " .. mode .. ch)
+  -- Record the destination we arrived at.
+  if ok and jump and jump.arrive then jump.arrive() end
 end
 
 -- =============================================================================
@@ -551,6 +553,10 @@ function M.flash_jump_f()
       -- (We do NOT call flash's internal `on_jump`, since that can seed the `/`
       -- register; we intentionally never touch `/`.)
       require("flash.jump").jump(match, state)
+      -- Record the DESTINATION we just arrived at (arriving is itself an entry).
+      if ok and jump and jump.arrive then
+        jump.arrive()
+      end
       -- Add the pattern to search history (q/) — but never seed `/`.
       local pat = state.pattern and (state.pattern.search or state.pattern.pattern)
       if pat and pat ~= "" then
@@ -604,6 +610,12 @@ function M.search_line_jump()
         -- here was nil, so the `/` register was never seeded.
         local q = f and (f.pattern or f.search)
         seed_search(q)
+        -- Record the destination line we jumped to (no-op if we cancelled and
+        -- the cursor never moved).
+        local ok, jump = pcall(require, "config.jumplist")
+        if ok and jump and jump.arrive then
+          jump.arrive()
+        end
       end,
     })
   end)
@@ -619,6 +631,10 @@ function M.search_ripgrep_jump()
       on_close = function(picker)
         local q = picker.input and picker.input.filter and picker.input.filter.search
         seed_search(q)
+        local ok, jump = pcall(require, "config.jumplist")
+        if ok and jump and jump.arrive then
+          jump.arrive()
+        end
       end,
     })
   end)

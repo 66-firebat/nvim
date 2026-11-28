@@ -567,6 +567,10 @@ function M.jump()
       if mode:match("[vVoO]") then
         vim.cmd("normal! ^")
       end
+      -- Record the destination line we arrived at.
+      if ok and jump and jump.arrive then
+        jump.arrive()
+      end
       return
     end
 

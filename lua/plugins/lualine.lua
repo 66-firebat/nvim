@@ -199,6 +199,21 @@ return {
         color = { fg = '#ff4400', bg = '#2b2b2b', gui = 'bold' },
       }
 
+      -- Line:col followed by the U+E0BB glyph (󰄰-style thin separator) as the
+      -- divider before the git branch, e.g. `909:89  main : 7e7b208`.
+      -- Also drop lualine's built-in width padding (stock `location` formats as
+      -- `%3d:%-2d`, which injected stray spaces around the numbers).  Right
+      -- padding is 0 so the glyph is followed by exactly one space (the next
+      -- component's left padding) rather than a double gap.
+      local location = {
+        'location',
+        padding = { left = 1, right = 0 },
+        fmt = function()
+          -- `\238\130\187` is the UTF-8 encoding of U+E0BB ().
+          return string.format('%d:%d \238\130\187', vim.fn.line('.'), vim.fn.charcol('.'))
+        end,
+      }
+
       local my_custom_theme = {
         normal = {
           a = { fg = '#ff4400', bg = '#2b2b2b', gui = 'bold' },
@@ -283,7 +298,7 @@ return {
       -- there).  `start_cap` / `end_cap` are the components used below.
       sections = {
         lualine_a = {scrollbar_thumb},
-        lualine_b = {start_cap, 'location', get_git_branch, diagnostics, end_cap},
+        lualine_b = {start_cap, location, get_git_branch, diagnostics, end_cap},
         lualine_c = {searchcount, diff},
         lualine_x = {function() return require("screenkey").get_keys() end },
         lualine_y = {},

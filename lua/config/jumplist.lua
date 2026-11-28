@@ -76,6 +76,12 @@ end
 --  Entry construction + filtering
 -- =============================================================================
 
+-- A per-process session id.  Entries record the originating window id
+-- (`win`), but window ids are RECYCLED across Neovim sessions — so on restore we
+-- only trust `win` when the entry was created in THIS session (`sid` matches).
+-- Persisted entries carry a stale `sid` and fall back to the current window.
+local SESSION_ID = tostring(vim.uv.hrtime()) .. ":" .. tostring(vim.fn.getpid())
+
 --- Build an entry for the current cursor position.
 --- Mirrors emacs `evil--jumps-current-file-name`: for non-file buffers (terminal,
 --- oil, dired-analog) we fall back to the buffer name, so terminal/oil jumps are
@@ -96,7 +102,14 @@ function M.current_entry()
     end
   end
 
-  return { bufnr = bufnr, line = row, col = col, file = file }
+  return {
+    bufnr = bufnr,
+    line = row,
+    col = col,
+    file = file,
+    win = vim.api.nvim_get_current_win(),
+    sid = SESSION_ID,
+  }
 end
 
 --- Drop entries whose file/path no longer exists (mirrors emacs
@@ -250,24 +263,39 @@ restore = function(entry)
     target = entry.bufnr
   end
 
-  -- 3) Open the file from disk.
+  -- 3) Load the file into a buffer WITHOUT touching any window yet.
   if not target and ef ~= "" and vim.fn.filereadable(ef) == 1 then
-    vim.cmd("edit " .. vim.fn.fnameescape(ef))
-    target = vim.api.nvim_get_current_buf()
+    target = vim.fn.bufadd(ef)
+    vim.fn.bufload(target)
   end
 
   if not target then
     return false
   end
 
-  vim.api.nvim_set_current_buf(target)
+  -- Prefer the ORIGINATING window when it is still valid in THIS session, on
+  -- the current tabpage, and not a floating window; otherwise use the current
+  -- window.  (Persisted entries have a stale `sid`, so their `win` is ignored.)
+  local win = vim.api.nvim_get_current_win()
+  if
+    entry.sid == SESSION_ID
+    and entry.win
+    and vim.api.nvim_win_is_valid(entry.win)
+    and vim.api.nvim_win_get_tabpage(entry.win) == vim.api.nvim_get_current_tabpage()
+    and vim.api.nvim_win_get_config(entry.win).relative == ""
+  then
+    win = entry.win
+  end
+
+  vim.api.nvim_set_current_win(win)
+  vim.api.nvim_win_set_buf(win, target)
 
   -- Clamp line AND column to the (possibly edited) buffer.
   local line_count = math.max(vim.api.nvim_buf_line_count(target), 1)
   local line = math.min(math.max(entry.line or 1, 1), line_count)
   local text = vim.api.nvim_buf_get_lines(target, line - 1, line, false)[1] or ""
   local col = math.min(math.max(entry.col or 0, 0), #text)
-  vim.api.nvim_win_set_cursor(0, { line, col })
+  vim.api.nvim_win_set_cursor(win, { line, col })
   return true
 end
 

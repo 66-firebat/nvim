@@ -1,3 +1,29 @@
+-- File-local flag: is the snacks image math HOVER enabled?  Mirrors
+-- vim.g.snacks_math_hover but kept as a Lua upvalue so the per-cursor-move hot
+-- path never does a vim.g (VimL) round-trip.  Updated only by the <leader>uj
+-- toggle (see init) and read by the gated doc.hover()/_attach() in config.
+local math_hover_on = true
+
+-- True if BUF is a document whose filetype has a treesitter `images.scm` (the
+-- same set snacks.image's FileType handler attaches to: latex, markdown, typst,
+-- html, ...).  Used to re-attach ONLY math buffers when the toggle turns on.
+local function is_math_buffer(buf)
+  if not (vim.api.nvim_buf_is_valid(buf) and vim.api.nvim_buf_is_loaded(buf)) then
+    return false
+  end
+  local ok_lang, lang = pcall(vim.treesitter.language.get_lang, vim.bo[buf].filetype)
+  if not ok_lang or not lang then
+    return false
+  end
+  local ok_langs, langs = pcall(function()
+    return Snacks.image.langs()
+  end)
+  if not ok_langs or not langs then
+    return false
+  end
+  return vim.tbl_contains(langs, lang)
+end
+
 return {
   "folke/snacks.nvim",
   priority = 1000,
@@ -287,24 +313,42 @@ return {
     require("snacks").setup(opts)
 
     -- Exposed state variable for the math image HOVER feature.  Default ON.
-    -- Read by the hover() patch below and toggled via <leader>uj (see init).
+    -- Kept in sync with the fast file-local `math_hover_on` upvalue.
     if vim.g.snacks_math_hover == nil then
       vim.g.snacks_math_hover = true
     end
+    math_hover_on = vim.g.snacks_math_hover
 
     local ok, doc = pcall(require, "snacks.image.doc")
     if ok and doc and not doc._user_hover_guard then
       doc._user_hover_guard = true
-      local orig = doc.hover
+
+      -- 1) Gate hover() with the cheap Lua-local flag (no vim.g on the hot
+      -- path).  This is only a safety net: when disabled we also stop the
+      -- per-move autocmd from calling hover() at all (see _attach gate below).
+      local orig_hover = doc.hover
       doc.hover = function(...)
-        -- Suppressed when the <leader>uj toggle is OFF, or outside Normal mode.
-        if vim.g.snacks_math_hover == false or vim.fn.mode(true) ~= "n" then
+        if not math_hover_on then
+          return
+        end
+        if vim.fn.mode(true) ~= "n" then
           if doc.hover_close then
             pcall(doc.hover_close)
           end
           return
         end
-        return orig(...)
+        return orig_hover(...)
+      end
+
+      -- 2) Gate _attach: when disabled, do NOT register snacks' buffer-local
+      -- CursorMoved autocmd, so hover() is never called on cursor moves while
+      -- off (this is the actual performance win — no per-move work at all).
+      local orig_attach = doc._attach
+      doc._attach = function(buf)
+        if not math_hover_on then
+          return
+        end
+        return orig_attach(buf)
       end
     end
   end,
@@ -800,31 +844,49 @@ return {
         Snacks.toggle.inlay_hints():map("<leader>uh")
         Snacks.toggle.indent():map("<leader>ug")
         Snacks.toggle.dim():map("<leader>uD")
-        -- Toggle the snacks image math HOVER (reads/writes vim.g.snacks_math_hover,
-        -- the variable exposed by the image.math hover feature in snacks.lua config).
+        -- Toggle the snacks image math HOVER.  Backed by the Lua upvalue
+        -- `math_hover_on` (fast hot path) + vim.g.snacks_math_hover (exposed).
+        -- Toggling also attaches/detaches the per-move hover autocmd so that
+        -- when OFF, hover() is not called on cursor moves at all.
         Snacks.toggle
         .new({
           id = "math_hover",
           name = "Math Hover",
           get = function()
-            return vim.g.snacks_math_hover ~= false
+            return math_hover_on
           end,
           set = function(state)
+            math_hover_on = state
             vim.g.snacks_math_hover = state
             local ok, doc = pcall(require, "snacks.image.doc")
             if not ok or not doc then
               return
             end
             if state then
-              -- Re-render immediately if the cursor is on an equation.
+              -- Re-attach ONLY math buffers so their hover autocmd returns.
+              for _, buf in ipairs(vim.api.nvim_list_bufs()) do
+                if is_math_buffer(buf) then
+                  vim.b[buf].snacks_image_attached = nil
+                  pcall(doc.attach, buf)
+                end
+              end
               vim.schedule(function()
                 if doc.hover then
                   pcall(doc.hover)
                 end
               end)
-            elseif doc.hover_close then
-              -- Close any visible hover float right away.
-              pcall(doc.hover_close)
+            else
+              -- Close the float and REMOVE the per-move hover autocmds so
+              -- hover() stops being called on cursor moves while disabled.
+              if doc.hover_close then
+                pcall(doc.hover_close)
+              end
+              for _, buf in ipairs(vim.api.nvim_list_bufs()) do
+                if vim.api.nvim_buf_is_valid(buf) then
+                  vim.b[buf].snacks_image_attached = nil
+                  pcall(vim.api.nvim_clear_autocmds, { group = "snacks.image.doc." .. buf })
+                end
+              end
             end
           end,
         })

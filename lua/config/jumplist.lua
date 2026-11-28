@@ -101,14 +101,47 @@ end
 
 --- Drop entries whose file/path no longer exists (mirrors emacs
 --- `evil--jumps-savehist-sync` which filters dead files before saving).
+--- Normalize a buffer name / path for comparison.
+local function norm_path(p)
+  if not p or p == "" then
+    return ""
+  end
+  return vim.fn.fnamemodify(p, ":p")
+end
+
+--- Return true if BUFNR CURRENTLY refers to the file recorded in ENTRY (by
+--- path).  This guards against Neovim RECYCLING buffer numbers across sessions:
+--- a persisted `bufnr` may still be `nvim_buf_is_valid` in a new session yet
+--- point at an unrelated buffer, so we must compare the actual name.
+local function bufnr_matches_entry(bufnr, entry)
+  if not (bufnr and vim.api.nvim_buf_is_valid(bufnr)) then
+    return false
+  end
+  local ef = entry.file or ""
+  if ef:match("^buffer#") then
+    -- Unnamed buffer: only the live bufnr can identify it (not persistable).
+    return true
+  end
+  local name = vim.api.nvim_buf_get_name(bufnr)
+  if name == "" then
+    return ef == ""
+  end
+  return norm_path(name) == norm_path(ef)
+end
+
+--- Drop entries whose file no longer exists AND whose bufnr no longer refers to
+--- that file (mirrors emacs `evil--jumps-savehist-sync`).  Crucially, a live
+--- bufnr is accepted ONLY if it still names the recorded file (rejects a
+--- recycled bufnr from a previous session).
 local function filter_dead()
   local live = {}
   for _, e in ipairs(M.ring) do
     if e and e.file and e.file ~= "" then
-      -- Buffers that are still loaded are always "live", regardless of file.
-      if e.bufnr and vim.api.nvim_buf_is_valid(e.bufnr) then
+      if bufnr_matches_entry(e.bufnr, e) then
+        -- Loaded buffer that still identifies the recorded file.
         table.insert(live, e)
       elseif vim.fn.filereadable(e.file) == 1 or vim.fn.isdirectory(e.file) == 1 then
+        -- On-disk file: resolvable by path later (restore() opens it).
         table.insert(live, e)
       end
     end
@@ -182,23 +215,49 @@ function M.forward()
 end
 
 --- Restore cursor to the given entry, recreating/opening its buffer if needed.
+--- Resolves the target by NAME/PATH first (NOT raw bufnr) so persisted jumps
+--- don't land in the wrong buffer after a restart (bufnrs are recycled).
 restore = function(entry)
-  local bufnr = entry.bufnr
-  if bufnr and vim.api.nvim_buf_is_valid(bufnr) then
-    vim.api.nvim_set_current_buf(bufnr)
-  elseif entry.file and (vim.fn.filereadable(entry.file) == 1) then
-    vim.cmd("edit " .. vim.fn.fnameescape(entry.file))
-  elseif entry.file and entry.file:match("^buffer#") then
-    -- Dead unnamed buffer we can't restore; skip.
-    return false
-  else
+  local ef = entry.file or ""
+  local target
+
+  -- 1) An already-loaded buffer whose name matches the recorded file.
+  if ef ~= "" and not ef:match("^buffer#") then
+    local want = norm_path(ef)
+    for _, b in ipairs(vim.api.nvim_list_bufs()) do
+      if vim.api.nvim_buf_is_loaded(b) then
+        local n = vim.api.nvim_buf_get_name(b)
+        if n ~= "" and norm_path(n) == want then
+          target = b
+          break
+        end
+      end
+    end
+  end
+
+  -- 2) The recorded bufnr, but ONLY if it still refers to the same file.
+  if not target and bufnr_matches_entry(entry.bufnr, entry) then
+    target = entry.bufnr
+  end
+
+  -- 3) Open the file from disk.
+  if not target and ef ~= "" and vim.fn.filereadable(ef) == 1 then
+    vim.cmd("edit " .. vim.fn.fnameescape(ef))
+    target = vim.api.nvim_get_current_buf()
+  end
+
+  if not target then
     return false
   end
 
-  local line_count = vim.api.nvim_buf_line_count(0)
-  local line = math.min(entry.line or 1, line_count)
-  local col = entry.col or 0
-  vim.api.nvim_win_set_cursor(0, { line, math.max(0, col) })
+  vim.api.nvim_set_current_buf(target)
+
+  -- Clamp line AND column to the (possibly edited) buffer.
+  local line_count = math.max(vim.api.nvim_buf_line_count(target), 1)
+  local line = math.min(math.max(entry.line or 1, 1), line_count)
+  local text = vim.api.nvim_buf_get_lines(target, line - 1, line, false)[1] or ""
+  local col = math.min(math.max(entry.col or 0, 0), #text)
+  vim.api.nvim_win_set_cursor(0, { line, col })
   return true
 end
 

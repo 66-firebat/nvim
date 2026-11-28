@@ -518,9 +518,15 @@ function M.exact_word_search()
   vim.o.hlsearch = true
 end
 
---- Flash jump on `f` (search-sync fixed): run flash, and when a match is
---- chosen, record the ORIGIN in the global jump ring, sync the shared `/`
---- register + search history, and move the cursor.
+--- Flash jump on `f`: run flash, and when a match is chosen, record the
+--- ORIGIN in the global jump ring, add the pattern to search history (q/), and
+--- move the cursor.
+---
+--- We deliberately do NOT seed the `/` register from flash's pattern: flash's
+--- `state.pattern.pattern` is not guaranteed to be a `/`-safe Vim regex, so
+--- putting it in `/` can make a later `n`/`N` throw E486/E54 or match the wrong
+--- thing (and it can be nil). `n`/`N` therefore keep using whatever search you
+--- last typed.
 ---
 --- The origin is pushed INSIDE the flash action (not before) so that a
 --- CANCELLED flash (Esc / no matches) does NOT leave a phantom jump entry at the
@@ -538,8 +544,6 @@ function M.flash_jump_f()
       if origin and ok and jump and jump.push_entry then
         jump.push_entry(origin)
       end
-      -- Update the search register with the pattern.
-      vim.fn.setreg("/", state.pattern.pattern)
       -- Move the cursor to the match position.
       vim.api.nvim_win_set_cursor(match.win, { match.pos[1], match.pos[2] })
       -- Add to search history so it shows up in q/.

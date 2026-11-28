@@ -518,19 +518,26 @@ function M.exact_word_search()
   vim.o.hlsearch = true
 end
 
---- Flash jump on `f` (search-sync fixed): record a jump mark, run flash, and
---- when a match is chosen, sync the shared `/` register + search history.
---- This is the existing `f` mapping extracted verbatim.
+--- Flash jump on `f` (search-sync fixed): run flash, and when a match is
+--- chosen, record the ORIGIN in the global jump ring, sync the shared `/`
+--- register + search history, and move the cursor.
+---
+--- The origin is pushed INSIDE the flash action (not before) so that a
+--- CANCELLED flash (Esc / no matches) does NOT leave a phantom jump entry at the
+--- current position.
 function M.flash_jump_f()
-  -- Record the pre-jump position in the global ring (so C-o returns here).
-  -- NOTE: we do NOT run `normal! m'` — the native jumplist is orphaned (C-o/C-i
-  -- drive the custom global ring only), so writing it here would be a redundant
-  -- second jump ring.  The custom ring is the single source of truth.
+  -- Capture the pre-jump ORIGIN now; commit it to the ring only on selection.
+  -- NOTE: no `normal! m'` — the native jumplist is orphaned (C-o/C-i drive the
+  -- custom global ring only); the custom ring is the single source of truth.
   local ok, jump = pcall(require, "config.jumplist")
-  if ok and jump and jump.push then jump.push() end
+  local origin = (ok and jump and jump.current_entry) and jump.current_entry() or nil
 
   require("flash").jump({
     action = function(match, state)
+      -- Commit the origin (only reached when a match is actually selected).
+      if origin and ok and jump and jump.push_entry then
+        jump.push_entry(origin)
+      end
       -- Update the search register with the pattern.
       vim.fn.setreg("/", state.pattern.pattern)
       -- Move the cursor to the match position.

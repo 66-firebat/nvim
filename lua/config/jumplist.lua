@@ -80,7 +80,7 @@ end
 --- Mirrors emacs `evil--jumps-current-file-name`: for non-file buffers (terminal,
 --- oil, dired-analog) we fall back to the buffer name, so terminal/oil jumps are
 --- preserved (the exact gap emacs patched `evil--jumps-push` to fix).
-local function current_entry()
+function M.current_entry()
   local bufnr = vim.api.nvim_get_current_buf()
   local row, col = unpack(vim.api.nvim_win_get_cursor(0))
 
@@ -156,7 +156,17 @@ end
 --- Record the current position onto the ring (newest first).
 --- Called before a jump (`f`, `;`, `s`, `S`) so `C-o` can return here.
 function M.push()
-  local entry = current_entry()
+  M.push_entry(M.current_entry())
+end
+
+--- Push a SPECIFIC recorded position (an entry built by `current_entry()`).
+--- Used to record the jump ORIGIN only after a jump actually happens (e.g. so a
+--- cancelled flash does not leave a phantom entry).
+---@param entry { bufnr: number, line: number, col: number, file: string }
+function M.push_entry(entry)
+  if not entry then
+    return
+  end
   -- Avoid duplicate consecutive entries (same buffer+line+col).
   if M.ring[1]
     and M.ring[1].bufnr == entry.bufnr
@@ -188,7 +198,7 @@ function M.backward()
   -- On the first backward step, remember the current (destination) position so
   -- that C-i can later return to it.
   if M.pos == 0 then
-    M.destination = current_entry()
+    M.destination = M.current_entry()
   end
   -- Advance to the next-older entry and jump to it.
   M.pos = M.pos + 1

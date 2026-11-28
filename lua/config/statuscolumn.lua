@@ -165,13 +165,22 @@ end
 -- =============================================================================
 
 --- Return a map { [lnum] = "<markchar>" } for marks a-zA-Z on their lines.
---- The LAST mark placed wins, determined purely by iteration order below
---- (a..z then A..Z).  No extra state is kept: the live marks are the single
---- source of truth, so `:delmarks` clears the gutter immediately.
+---
+--- Live marks are the SINGLE SOURCE OF TRUTH: the map is rebuilt from
+--- `getpos()` every render, so `:delmarks` clears the gutter immediately (no
+--- stale glyphs, no autocmd needed).
+---
+--- Recency is a TIEBREAKER only, never an override.  When several marks land on
+--- the same line (e.g. local `a` and global `A`), the most RECENTLY SET one wins
+--- — including a local mark overwriting a global one.  Recency comes from
+--- `M._recent` (see `M.set_mark`); entries for marks that no longer exist are
+--- ignored, so the cache can never resurrect a deleted mark.
 function M.build_mark_map()
   local map = {}
   local cur_buf = vim.api.nvim_get_current_buf()
 
+  -- Collect ALL live candidates per line: { [lnum] = { "a", "A" } }.
+  local candidates = {}
   local function put(ch)
     local pos = vim.fn.getpos("'" .. ch)
     local lnum = pos and pos[2] or 0
@@ -179,7 +188,12 @@ function M.build_mark_map()
     -- Cross-buffer guard: global marks carry their own bufnr, so only include
     -- the mark if it belongs to the current buffer (local marks have bufnr 0).
     if lnum and lnum > 0 and (mark_buf == 0 or mark_buf == cur_buf) then
-      map[lnum] = ch
+      local list = candidates[lnum]
+      if not list then
+        list = {}
+        candidates[lnum] = list
+      end
+      list[#list + 1] = ch
     end
   end
 
@@ -187,11 +201,43 @@ function M.build_mark_map()
   for c = 97, 122 do put(string.char(c)) end
   for c = 65, 90 do put(string.char(c)) end
 
+  -- Resolve collisions: most recently set mark wins; when both are untracked
+  -- (e.g. restored from shada) the later local, then global, is deterministic.
+  -- `_recent` is only consulted for marks that SURVIVED the live scan above,
+  -- so a name listed here but deleted by `:delmarks` is simply never a
+  -- candidate and can never bring back a dead glyph.
+  for lnum, list in pairs(candidates) do
+    local best, best_seq = nil, -1
+    for _, ch in ipairs(list) do
+      local seq = (M._recent and M._recent[ch]) or -1
+      -- `>=` lets the last examined candidate (uppercase) win ties, which
+      -- preserves the long-standing a..z-then-A..Z precedence.
+      if seq >= best_seq then
+        best, best_seq = ch, seq
+      end
+    end
+    map[lnum] = best or list[1]
+  end
+
   return map
 end
 
+-- Recency record: { [markchar] = monotonically increasing sequence number }.
+-- Deliberately maps a mark NAME to a time, not a name to a line: if the mark
+-- moves or is deleted, the entry simply stops being a candidate and is ignored.
+M._recent = {}
+M._recent_seq = 0
+
+--- Mark a mark-name as the most recently set one.  Called by `M.set_mark` and
+--- exposed so external mark-setting code can keep recency accurate.
+function M.touch_mark(ch)
+  M._recent_seq = M._recent_seq + 1
+  M._recent[ch] = M._recent_seq
+end
+
 --- Set a mark, deleting any existing mark with the same name FIRST so there is
---- never a stale/duplicate mark.
+--- never a stale/duplicate mark.  Records recency so a fresh local mark wins
+--- over an older global mark on the same line.
 function M.set_mark()
   local ch = vim.fn.nr2char(vim.fn.getchar())
   if ch == "\27" or ch == "" then
@@ -201,6 +247,9 @@ function M.set_mark()
   pcall(vim.cmd, "delmarks " .. ch)
   -- Set the fresh mark at the cursor.
   vim.cmd("normal! m" .. ch)
+  -- Record recency so this mark wins over any other mark sharing its line
+  -- (notably: a local mark overwriting a global one).
+  M.touch_mark(ch)
   -- Defer the redraw to AFTER the keymap callback fully completes; a redraw
   -- inside a getchar()-consuming mapping may not flush immediately.
   vim.schedule(function()
@@ -595,8 +644,9 @@ function M.debug_marks()
   local line = vim.fn.line(".")
   local map = M.build_mark_map()
   print(string.format(
-    "line %d: mark=%q, cur_buf=%s",
+    "line %d: mark=%q, recent_seq=%s, cur_buf=%s",
     line, tostring(map[line]),
+    tostring(M._recent[map[line] or ""]),
     tostring(vim.api.nvim_get_current_buf())))
 end
 

@@ -544,10 +544,18 @@ function M.flash_jump_f()
       if origin and ok and jump and jump.push_entry then
         jump.push_entry(origin)
       end
-      -- Move the cursor to the match position.
-      vim.api.nvim_win_set_cursor(match.win, { match.pos[1], match.pos[2] })
-      -- Add to search history so it shows up in q/.
-      vim.fn.histadd("search", state.pattern.pattern)
+      -- Delegate the actual cursor/window movement to flash's OWN jump.  This
+      -- restores flash's native handling that a bare `nvim_win_set_cursor`
+      -- skipped: switching focus to the target window (cross-window matches)
+      -- and re-establishing visual/operator-pending mode in that window.
+      -- (We do NOT call flash's internal `on_jump`, since that can seed the `/`
+      -- register; we intentionally never touch `/`.)
+      require("flash.jump").jump(match, state)
+      -- Add the pattern to search history (q/) — but never seed `/`.
+      local pat = state.pattern and (state.pattern.search or state.pattern.pattern)
+      if pat and pat ~= "" then
+        vim.fn.histadd("search", pat)
+      end
       -- Clean up flash state.
       state:hide()
     end,

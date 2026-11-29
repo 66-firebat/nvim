@@ -195,8 +195,15 @@ vim.keymap.set("n", "<M-f>", function()
 end)
 
 -- Exit terminal mode and go to the next buffer
-vim.keymap.set("t", "<C-h>", [[<Cmd>bprevious<CR>]], { desc = "Terminal previous buffer" })
-vim.keymap.set("t", "<C-l>", [[<Cmd>bnext<CR>]], { desc = "Terminal next buffer" })
+-- Terminal mode: <C-h>/<C-l> send a real Left/Right arrow to the shell, the
+-- terminal equivalent of moving the cursor in insert mode.  ESC [ D = Left,
+-- ESC [ C = Right (the standard arrow-key sequences the shell reads).
+vim.keymap.set("t", "<C-h>", function()
+  vim.api.nvim_chan_send(vim.bo.channel, "\27[D")
+end, { desc = "Terminal cursor left" })
+vim.keymap.set("t", "<C-l>", function()
+  vim.api.nvim_chan_send(vim.bo.channel, "\27[C")
+end, { desc = "Terminal cursor right" })
 -- Leave terminal mode AND restore the normal cursor appearance.
 -- nvim reports both terminal-job mode and terminal-NORMAL mode as "nt", so
 -- config/cursor.lua cannot tell them apart on its own; doing it here, in the

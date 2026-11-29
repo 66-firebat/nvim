@@ -164,7 +164,6 @@ return {
           position = "bottom",
           border = "none",
           box = "vertical",
-          { win = "input", height = 1, border = "none" },
           {
             win = "list",
             border = "none",
@@ -175,6 +174,7 @@ return {
             },
           },
           { win = "preview", title = "{preview}", height = 0.4, border = "top" },
+          { win = "input", height = 1, border = { "", "┄", "", "", "", "", "", "" } },
         },
       },
       prompt = picker_prompt("search"),
@@ -196,7 +196,6 @@ return {
               position = "bottom",
               border = "none",
               box = "vertical",
-              { win = "input", height = 1, border = "none" },
               {
                 win = "list",
                 border = "none",
@@ -207,6 +206,7 @@ return {
                 },
               },
               { win = "preview", title = "{preview}", height = 0.4, border = "top" },
+              { win = "input", height = 1, border = { "", "┄", "", "", "", "", "", "" } },
             },
           },
           -- Git info per entry.  Snacks gets this from `git status --porcelain`

@@ -44,11 +44,20 @@ local PICKER_SOURCES = {
   "treesitter", "undo", "zoxide",
 }
 
+-- One search-bar prompt for EVERY snacks picker/explorer, built from the
+-- command_history reference format:
+--   icon, start cap, bold label, end cap, block, space.
+-- Change the look here only; all pickers, the explorer and the default use it.
+local function picker_prompt(label)
+  return "%#PickerPrompt# 󰠠 %#PickerPromptStartCap# %#PickerPromptLabel#"
+    .. label .. "%#PickerPromptEndCap#█ %*"
+end
+
 local function with_prompts(sources)
   for _, name in ipairs(PICKER_SOURCES) do
     sources[name] = sources[name] or {}
     if sources[name].prompt == nil then
-      sources[name].prompt = "%#PickerPrompt# 󰠠 %#PickerPromptStartCap# %#PickerPromptLabel#" .. name .. "%#PickerPromptEndCap#█ %*"
+      sources[name].prompt = picker_prompt(name)
     end
   end
   return sources
@@ -161,13 +170,13 @@ return {
           { win = "preview", title = "{preview}", height = 0.4, border = "top" },
         },
       },
-      prompt = "%#PickerPrompt# 󰠠 %#PickerPromptStartCap# %#PickerPromptLabel#" .. "search" .. "%#PickerPromptEndCap# %*",
+      prompt = picker_prompt("search"),
       enabled = true,
       sources = with_prompts({
         -- Explorer-specific overrides (win over the global picker layout below).
         explorer = {
           -- One-line prompt: icon + picker label, then the typed search text.
-          prompt = "%#PickerPrompt# 󰠠 %#PickerPromptStartCap# %#PickerPromptLabel#" .. "explorer" .. "%#PickerPromptEndCap# %*",
+          prompt = picker_prompt("explorer"),
           -- Same vertical split as the global picker: list + search bar on the
           -- left, preview on the right, filling the editor.
           -- Same stacked 50% bottom picker as the global layout.

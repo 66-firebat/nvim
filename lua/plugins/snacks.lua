@@ -129,7 +129,15 @@ return {
           border = "none",
           {
             box = "vertical",
-            { win = "list", border = "none" },
+            {
+                  win = "list",
+                  border = "none",
+                  wo = {
+                    number = false,
+                    signcolumn = "no",
+                    statuscolumn = "%!v:lua.require('config.statuscolumn').render()",
+                  },
+                },
             {
               win = "input",
               height = 1,
@@ -164,7 +172,15 @@ return {
               border = "none",
               {
                 box = "vertical",
-                { win = "list", border = "none" },
+                {
+                  win = "list",
+                  border = "none",
+                  wo = {
+                    number = false,
+                    signcolumn = "no",
+                    statuscolumn = "%!v:lua.require('config.statuscolumn').render()",
+                  },
+                },
                 {
                   win = "input",
                   height = 1,

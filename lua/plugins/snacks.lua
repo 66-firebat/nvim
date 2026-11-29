@@ -175,15 +175,15 @@ return {
           box = "vertical",
           {
             win = "list",
-            border = { "", "┄", "", "", "", "", "", "" },
+            border = { "", "-", "", "", "", "", "", "" },
             wo = {
               number = false,
               signcolumn = "no",
               statuscolumn = "%!v:lua.require('config.statuscolumn').render()",
             },
           },
-          { win = "preview", title = "{preview}", height = 0.4, border = { "", "┄", "", "", "", "", "", "" } },
-          { win = "input", height = 1, border = { "", "┄", "", "", "", "", "", "" } },
+          { win = "preview", title = "{preview}", height = 0.4, border = { "", "-", "", "", "", "", "", "" } },
+          { win = "input", height = 1, border = { "", "-", "", "", "", "", "", "" } },
         },
       },
       prompt = picker_prompt("search"),
@@ -212,15 +212,15 @@ return {
               box = "vertical",
               {
                 win = "list",
-                border = { "", "┄", "", "", "", "", "", "" },
+                border = { "", "-", "", "", "", "", "", "" },
                 wo = {
                   number = false,
                   signcolumn = "no",
                   statuscolumn = "%!v:lua.require('config.statuscolumn').render()",
                 },
               },
-              { win = "preview", title = "{preview}", height = 0.4, border = { "", "┄", "", "", "", "", "", "" } },
-              { win = "input", height = 1, border = { "", "┄", "", "", "", "", "", "" } },
+              { win = "preview", title = "{preview}", height = 0.4, border = { "", "-", "", "", "", "", "", "" } },
+              { win = "input", height = 1, border = { "", "-", "", "", "", "", "", "" } },
             },
           },
           -- Git info per entry.  Snacks gets this from `git status --porcelain`

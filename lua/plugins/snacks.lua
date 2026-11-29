@@ -124,8 +124,18 @@ return {
         preview = "main",
         layout = {
           backdrop = false,
-          height = 0.5,
-          position = "bottom",
+          -- Reach the very bottom of the editor (over the statusline row) so no
+          -- statusline shows beneath the picker. Half the editor height, anchored
+          -- to the last row, tracked on resize via functions.
+          relative = "editor",
+          width = 0,
+          height = function()
+            return math.floor(vim.o.lines / 2) + 1
+          end,
+          row = function()
+            return vim.o.lines - math.floor(vim.o.lines / 2) - 1
+          end,
+          col = 0,
           border = "none",
           box = "vertical",
           { win = "list", border = "top" },

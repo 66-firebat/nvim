@@ -174,7 +174,7 @@ return {
           box = "vertical",
           {
             win = "list",
-            border = { "", "-", "", "", "", "", "", "" },
+            border = "none",
             wo = {
               number = false,
               signcolumn = "no",
@@ -209,7 +209,7 @@ return {
               box = "vertical",
               {
                 win = "list",
-                border = { "", "-", "", "", "", "", "", "" },
+                border = "none",
                 wo = {
                   number = false,
                   signcolumn = "no",

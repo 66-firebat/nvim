@@ -147,9 +147,9 @@ return {
       },
       layout = {
         -- Vertical split: list + search bar on the LEFT, preview on the RIGHT.
-        -- Bottom-up list (content flows bottom to top); the search bar stays at
-        -- the bottom because the input is the last row of the layout.
-        reverse = true,
+        -- Top-down list (content flows top to bottom); the search bar is the
+        -- first row of the layout, so it sits at the top.
+        reverse = false,
         layout = {
           box = "vertical",
           backdrop = false,
@@ -162,6 +162,8 @@ return {
           row = 0,
           col = 0,
           border = "none",
+          -- Search bar: full width, on its own row at the top.
+          { win = "input", height = 1, border = "none" },
           {
             box = "horizontal",
             {
@@ -175,8 +177,6 @@ return {
             },
             { win = "preview", title = "{preview}", width = 0.5, border = "left" },
           },
-          -- Search bar: full width, on its own row at the bottom.
-          { win = "input", height = 1, border = "none" },
         },
       },
       prompt = "%#PickerPrompt# 󰠠 %#PickerPromptStartCap# %#PickerPromptLabel#" .. "search" .. "%#PickerPromptEndCap# %*",
@@ -189,10 +189,9 @@ return {
           -- Same vertical split as the global picker: list + search bar on the
           -- left, preview on the right, filling the editor.
           layout = {
-            -- Bottom-up list (reverse = true). The search bar stays at the bottom
-            -- because the input is placed after the list. Tree connectors
-            -- (├╴ / └╴) may render reversed while this is on.
-            reverse = true,
+            -- Top-down list (reverse = false) so the tree connectors (├╴ / └╴)
+            -- match the on-screen order. The search bar is the first row (top).
+            reverse = false,
             layout = {
               box = "vertical",
               backdrop = false,
@@ -205,6 +204,8 @@ return {
               row = 0,
               col = 0,
               border = "none",
+              -- Search bar: full width, on its own row at the top.
+              { win = "input", height = 1, border = "none" },
               {
                 box = "horizontal",
                 {
@@ -218,8 +219,6 @@ return {
                 },
                 { win = "preview", title = "{preview}", width = 0.5, border = "left" },
               },
-              -- Search bar: full width, on its own row at the bottom.
-              { win = "input", height = 1, border = "none" },
             },
           },
           -- Git info per entry.  Snacks gets this from `git status --porcelain`

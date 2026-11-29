@@ -116,25 +116,30 @@ return {
         },
       },
       layout = {
-
-        preview = "main",
+        -- Vertical split: list + search bar on the LEFT, preview on the RIGHT.
+        reverse = true,
         layout = {
+          box = "horizontal",
           backdrop = false,
-          height = 0.5,
-          position = "bottom",
+          position = "float",
+          width = 0,
+          height = 0,
+          row = 0,
+          col = 0,
           border = "none",
-          box = "vertical",
           {
-            win = "input",
-            height = 1,
-            border = true,
-            title = "{title} {live} {flags}",
-            title_pos = "center",
+            box = "vertical",
+            { win = "list", border = "none" },
+            {
+              win = "input",
+              height = 1,
+              border = "top",
+              title = "{title} {live} {flags}",
+              title_pos = "center",
+            },
           },
-          { win = "list", border = "none" },
-          { win = "preview", title = "{preview}", height = 0.4, border = "top" },
+          { win = "preview", title = "{preview}", width = 0.5, border = "left" },
         },
-
       },
       prompt = "  : ",
       enabled = true,

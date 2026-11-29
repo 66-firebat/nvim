@@ -116,38 +116,25 @@ return {
         },
       },
       layout = {
-        -- Search bar at the BOTTOM of the picker (telescope-style).  `reverse
-        -- = true` alone only reverses the LIST ITEMS; the input moves to the
-        -- bottom only because it is placed AFTER the list in the vertical box.
-        -- With reverse on, the first match renders nearest the bottom input.
-        reverse = true,
+
         preview = "main",
         layout = {
           backdrop = false,
-          -- Reach the very bottom of the editor (over the statusline row) so no
-          -- statusline shows beneath the picker. Half the editor height, anchored
-          -- to the last row, tracked on resize via functions.
-          relative = "editor",
-          width = 0,
-          height = function()
-            return math.floor(vim.o.lines / 2) + 1
-          end,
-          row = function()
-            return vim.o.lines - math.floor(vim.o.lines / 2) - 1
-          end,
-          col = 0,
+          height = 0.5,
+          position = "bottom",
           border = "none",
           box = "vertical",
-          { win = "list", border = "top" },
           {
             win = "input",
             height = 1,
-            border = "top",
+            border = true,
             title = "{title} {live} {flags}",
             title_pos = "center",
           },
+          { win = "list", border = "none" },
           { win = "preview", title = "{preview}", height = 0.4, border = "top" },
         },
+
       },
       prompt = "  : ",
       enabled = true,
@@ -157,34 +144,21 @@ return {
           -- FULL-WINDOW tree instead of the global bottom-half split: in snacks'
           -- layout engine width/height 0 means "full size".
           layout = {
-            -- Search bar at the bottom + list bottom-up, matching the global
-            -- picker layout (input placed AFTER the list; `reverse` flips the
-            -- list-item order so the first match is nearest the input).
-            reverse = true,
             preview = false,
             layout = {
-              -- Fill the EDITING AREA only: start below the window's winbar
-              -- (row 1) and stop before the statusline + cmdline (height =
-              -- lines - 3), so the tabs winbar and lualine stay visible.
               backdrop = false,
               width = 0,
-              row = 1,
-              col = 0,
-              height = function()
-                -- Rows 1 .. lines-1: below the winbar, down to the last editor row
-                -- (covers the statusline like the global picker does).
-                return math.max(vim.o.lines - 1, 1)
-              end,
+              height = 0,
               border = "none",
               box = "vertical",
-              { win = "list", border = "none" },
               {
                 win = "input",
                 height = 1,
-                border = "top",
+                border = "bottom",
                 title = "{title} {live} {flags}",
                 title_pos = "center",
               },
+              { win = "list", border = "none" },
             },
           },
           -- Git info per entry.  Snacks gets this from `git status --porcelain`

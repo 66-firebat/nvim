@@ -146,7 +146,7 @@ return {
             { win = "preview", title = "{preview}", width = 0.5, border = "left" },
           },
           -- Search bar: full width, on its own row at the bottom.
-          { win = "input", height = 1, border = "top", title = "{title} {live} {flags}", title_pos = "center" },
+          { win = "input", height = 1, border = "none", title = "󰪟  {source}", title_pos = "left" },
         },
       },
       prompt = "  : ",
@@ -154,6 +154,8 @@ return {
       sources = {
         -- Explorer-specific overrides (win over the global picker layout below).
         explorer = {
+          -- One-line prompt: icon + picker label, then the typed search text.
+          prompt = "󰪟  explorer  ",
           -- Same vertical split as the global picker: list + search bar on the
           -- left, preview on the right, filling the editor.
           layout = {
@@ -187,7 +189,7 @@ return {
                 { win = "preview", title = "{preview}", width = 0.5, border = "left" },
               },
               -- Search bar: full width, on its own row at the bottom.
-              { win = "input", height = 1, border = "top", title = "{title} {live} {flags}", title_pos = "center" },
+              { win = "input", height = 1, border = "none", title = "󰪟  {source}", title_pos = "left" },
             },
           },
           -- Git info per entry.  Snacks gets this from `git status --porcelain`

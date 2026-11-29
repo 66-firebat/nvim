@@ -18,6 +18,7 @@ vim.api.nvim_set_hl(0, 'SnacksPickerPrompt', { fg = '#ff4400', bg = 'none' })
 -- Search-bar prompt caps (powerline ends): orange glyph on the dark background.
 -- The label/icon inside uses the inverted prompt colours (dark on orange).
 vim.api.nvim_set_hl(0, 'PickerPrompt', { fg = '#ff4400', bg = '#2b2b2b', bold = true })
+vim.api.nvim_set_hl(0, 'PickerPromptLabel', { fg = '#2b2b2b', bg = '#ff4400', bold = true })
 vim.api.nvim_set_hl(0, 'PickerPromptStartCap', { fg = '#2b2b2b', bg = '#ff4400' })
 vim.api.nvim_set_hl(0, 'PickerPromptEndCap', { fg = '#ff4400', bg = '#2b2b2b' })
 -- Changes the color of the Snacks input border

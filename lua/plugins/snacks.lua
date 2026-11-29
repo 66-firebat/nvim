@@ -48,7 +48,7 @@ local function with_prompts(sources)
   for _, name in ipairs(PICKER_SOURCES) do
     sources[name] = sources[name] or {}
     if sources[name].prompt == nil then
-      sources[name].prompt = "%#PickerPrompt# 󰠠 %#PickerPromptStartCap# " .. name .. "%#PickerPromptEndCap# %*"
+      sources[name].prompt = "%#PickerPrompt# 󰠠 %#PickerPromptStartCap# %#PickerPromptLabel#" .. name .. "%#PickerPromptEndCap#█ %*"
     end
   end
   return sources
@@ -179,13 +179,13 @@ return {
           { win = "input", height = 1, border = "none" },
         },
       },
-      prompt = "%#PickerPrompt# 󰠠 %#PickerPromptStartCap# " .. "search" .. "%#PickerPromptEndCap# %*",
+      prompt = "%#PickerPrompt# 󰠠 %#PickerPromptStartCap# %#PickerPromptLabel#" .. "search" .. "%#PickerPromptEndCap# %*",
       enabled = true,
       sources = with_prompts({
         -- Explorer-specific overrides (win over the global picker layout below).
         explorer = {
           -- One-line prompt: icon + picker label, then the typed search text.
-          prompt = "%#PickerPrompt# 󰠠 %#PickerPromptStartCap# " .. "explorer" .. "%#PickerPromptEndCap# %*",
+          prompt = "%#PickerPrompt# 󰠠 %#PickerPromptStartCap# %#PickerPromptLabel#" .. "explorer" .. "%#PickerPromptEndCap# %*",
           -- Same vertical split as the global picker: list + search bar on the
           -- left, preview on the right, filling the editor.
           layout = {

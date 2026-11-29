@@ -155,11 +155,14 @@ return {
           backdrop = false,
           position = "float",
           width = 0,
-          -- Full height: start at the top (row 0), no tab bar space reserved.
+          -- 50% of the screen, anchored to the bottom half (like the earlier
+          -- bottom 50% split).
           height = function()
-            return vim.o.lines
+            return math.floor(vim.o.lines / 2)
           end,
-          row = 0,
+          row = function()
+            return vim.o.lines - math.floor(vim.o.lines / 2)
+          end,
           col = 0,
           border = "none",
           -- Search bar: full width, on its own row at the top.
@@ -197,11 +200,13 @@ return {
               backdrop = false,
               position = "float",
               width = 0,
-              -- Full height: start at the top (row 0), no tab bar space reserved.
+              -- 50% of the screen, anchored to the bottom half.
               height = function()
-                return vim.o.lines
+                return math.floor(vim.o.lines / 2)
               end,
-              row = 0,
+              row = function()
+                return vim.o.lines - math.floor(vim.o.lines / 2)
+              end,
               col = 0,
               border = "none",
               -- Search bar: full width, on its own row at the top.

@@ -116,7 +116,11 @@ return {
         },
       },
       layout = {
-
+        -- Search bar at the BOTTOM of the picker (telescope-style).  `reverse
+        -- = true` alone only reverses the LIST ITEMS; the input moves to the
+        -- bottom only because it is placed AFTER the list in the vertical box.
+        -- With reverse on, the first match renders nearest the bottom input.
+        reverse = true,
         preview = "main",
         layout = {
           backdrop = false,
@@ -124,17 +128,16 @@ return {
           position = "bottom",
           border = "none",
           box = "vertical",
+          { win = "list", border = "none" },
           {
             win = "input",
             height = 1,
-            border = true,
+            border = "top",
             title = "{title} {live} {flags}",
             title_pos = "center",
           },
-          { win = "list", border = "none" },
           { win = "preview", title = "{preview}", height = 0.4, border = "top" },
         },
-
       },
       prompt = "  : ",
       enabled = true,
@@ -144,21 +147,32 @@ return {
           -- FULL-WINDOW tree instead of the global bottom-half split: in snacks'
           -- layout engine width/height 0 means "full size".
           layout = {
+            -- Search bar at the bottom + list bottom-up, matching the global
+            -- picker layout (input placed AFTER the list; `reverse` flips the
+            -- list-item order so the first match is nearest the input).
+            reverse = true,
             preview = false,
             layout = {
+              -- Fill the EDITING AREA only: start below the window's winbar
+              -- (row 1) and stop before the statusline + cmdline (height =
+              -- lines - 3), so the tabs winbar and lualine stay visible.
               backdrop = false,
               width = 0,
-              height = 0,
+              row = 1,
+              col = 0,
+              height = function()
+                return math.max(vim.o.lines - 3, 1)
+              end,
               border = "none",
               box = "vertical",
+              { win = "list", border = "none" },
               {
                 win = "input",
                 height = 1,
-                border = "bottom",
+                border = "top",
                 title = "{title} {live} {flags}",
                 title_pos = "center",
               },
-              { win = "list", border = "none" },
             },
           },
           -- Git info per entry.  Snacks gets this from `git status --porcelain`

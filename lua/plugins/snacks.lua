@@ -49,8 +49,7 @@ local PICKER_SOURCES = {
 --   icon, start cap, bold label, end cap, block, space.
 -- Change the look here only; all pickers, the explorer and the default use it.
 local function picker_prompt(label)
-  return "%#PickerPrompt# 󰠠 %#PickerPromptStartCap# %#PickerPromptLabel#"
-    .. label .. "%#PickerPromptEndCap#█ %*"
+  return "%#PickerPrompt# 󰠠 %#PickerPromptStartCap# %#PickerPromptLabel#" .. label .. "%#PickerPromptEndCap#█ %*"
 end
 
 local function with_prompts(sources)
@@ -166,7 +165,15 @@ return {
           border = "none",
           box = "vertical",
           { win = "input", height = 1, border = "none" },
-          { win = "list", border = "none" },
+          {
+            win = "list",
+            border = "none",
+            wo = {
+              number = false,
+              signcolumn = "no",
+              statuscolumn = "%!v:lua.require('config.statuscolumn').render()",
+            },
+          },
           { win = "preview", title = "{preview}", height = 0.4, border = "top" },
         },
       },
@@ -190,7 +197,15 @@ return {
               border = "none",
               box = "vertical",
               { win = "input", height = 1, border = "none" },
-              { win = "list", border = "none" },
+              {
+                win = "list",
+                border = "none",
+                wo = {
+                  number = false,
+                  signcolumn = "no",
+                  statuscolumn = "%!v:lua.require('config.statuscolumn').render()",
+                },
+              },
               { win = "preview", title = "{preview}", height = 0.4, border = "top" },
             },
           },

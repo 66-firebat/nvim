@@ -117,7 +117,9 @@ return {
       },
       layout = {
         -- Vertical split: list + search bar on the LEFT, preview on the RIGHT.
-        reverse = true,
+        -- Top-down list (content flows normally); the search bar stays at the
+        -- bottom because the input is the last row of the layout.
+        reverse = false,
         layout = {
           box = "vertical",
           backdrop = false,

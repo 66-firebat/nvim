@@ -125,11 +125,11 @@ return {
           backdrop = false,
           position = "float",
           width = 0,
-          -- Start below the tabs winbar (row 1) and span to the last editor row.
+          -- Full height: start at the top (row 0), no tab bar space reserved.
           height = function()
-            return math.max(vim.o.lines - 1, 1)
+            return vim.o.lines
           end,
-          row = 1,
+          row = 0,
           col = 0,
           border = "none",
           {
@@ -166,11 +166,11 @@ return {
               backdrop = false,
               position = "float",
               width = 0,
-              -- Start below the tabs winbar (row 1) and span to the last editor row.
+              -- Full height: start at the top (row 0), no tab bar space reserved.
               height = function()
-                return math.max(vim.o.lines - 1, 1)
+                return vim.o.lines
               end,
-              row = 1,
+              row = 0,
               col = 0,
               border = "none",
               {

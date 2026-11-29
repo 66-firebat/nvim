@@ -431,7 +431,15 @@ return {
     {
       "<leader>e",
       function()
-        Snacks.explorer()
+        -- Root the explorer at the CURRENT buffer's own shell directory (OSC 7,
+        -- stored per buffer in vim.b.osc7_dir), not the editor-global cwd.
+        -- Falls back to the global cwd for ordinary file buffers.
+        local dir = vim.b.osc7_dir
+        if dir and dir ~= "" and vim.fn.isdirectory(dir) == 1 then
+          Snacks.explorer({ cwd = dir })
+        else
+          Snacks.explorer()
+        end
       end,
       desc = "Explorer",
     },

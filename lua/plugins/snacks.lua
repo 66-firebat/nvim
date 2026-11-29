@@ -119,7 +119,7 @@ return {
         -- Vertical split: list + search bar on the LEFT, preview on the RIGHT.
         reverse = true,
         layout = {
-          box = "horizontal",
+          box = "vertical",
           backdrop = false,
           position = "float",
           width = 0,
@@ -131,25 +131,20 @@ return {
           col = 0,
           border = "none",
           {
-            box = "vertical",
+            box = "horizontal",
             {
-                  win = "list",
-                  border = "none",
-                  wo = {
-                    number = false,
-                    signcolumn = "no",
-                    statuscolumn = "%!v:lua.require('config.statuscolumn').render()",
-                  },
-                },
-            {
-              win = "input",
-              height = 1,
-              border = "top",
-              title = "{title} {live} {flags}",
-              title_pos = "center",
+              win = "list",
+              border = "none",
+              wo = {
+                number = false,
+                signcolumn = "no",
+                statuscolumn = "%!v:lua.require('config.statuscolumn').render()",
+              },
             },
+            { win = "preview", title = "{preview}", width = 0.5, border = "left" },
           },
-          { win = "preview", title = "{preview}", width = 0.5, border = "left" },
+          -- Search bar: full width, on its own row at the bottom.
+          { win = "input", height = 1, border = "top", title = "{title} {live} {flags}", title_pos = "center" },
         },
       },
       prompt = "  : ",
@@ -165,7 +160,7 @@ return {
             -- because the input is placed after the list in the layout.
             reverse = false,
             layout = {
-              box = "horizontal",
+              box = "vertical",
               backdrop = false,
               position = "float",
               width = 0,
@@ -177,7 +172,7 @@ return {
               col = 0,
               border = "none",
               {
-                box = "vertical",
+                box = "horizontal",
                 {
                   win = "list",
                   border = "none",
@@ -187,15 +182,10 @@ return {
                     statuscolumn = "%!v:lua.require('config.statuscolumn').render()",
                   },
                 },
-                {
-                  win = "input",
-                  height = 1,
-                  border = "top",
-                  title = "{title} {live} {flags}",
-                  title_pos = "center",
-                },
+                { win = "preview", title = "{preview}", width = 0.5, border = "left" },
               },
-              { win = "preview", title = "{preview}", width = 0.5, border = "left" },
+              -- Search bar: full width, on its own row at the bottom.
+              { win = "input", height = 1, border = "top", title = "{title} {live} {flags}", title_pos = "center" },
             },
           },
           -- Git info per entry.  Snacks gets this from `git status --porcelain`

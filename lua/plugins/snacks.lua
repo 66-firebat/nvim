@@ -116,17 +116,16 @@ return {
         },
       },
       layout = {
-        -- Telescope preset (search bar at the bottom, list reversed so the best
-        -- match sits next to the input, preview on the right), filling the
-        -- whole buffer area: width/height 0 = full size.
-        preset = "telescope",
+        -- Sidebar preset: a left-hand panel (search bar at the bottom, list
+        -- reversed so the best match sits next to the input, preview below).
+        preset = "sidebar",
         reverse = true,
         layout = {
-          width = 0,
-          height = 0,
-          position = "float",
-          row = 0,
-          col = 0,
+          position = "left",
+          box = "vertical",
+          { win = "list", border = "none" },
+          { win = "input", height = 1, border = "top", title = "{title} {live} {flags}", title_pos = "center" },
+          { win = "preview", title = "{preview}", height = 0.4, border = "top" },
         },
       },
       prompt = "  : ",

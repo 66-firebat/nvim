@@ -135,7 +135,7 @@ return {
       vim.api.nvim_set_hl(0, 'StatusColumnBorder', { fg = '#ff6000', bg = '#2b2b2b' })
       vim.api.nvim_set_hl(0, 'NoiceCursor', { fg = '#ff6000', bg = '#2b2b2b' })
       vim.api.nvim_set_hl(0, 'NoiceFormatConfirmDefault', { fg = '#ff6000', bg = '#2b2b2b' })
-      vim.api.nvim_set_hl(0, 'SnacksPickerPrompt', { fg = '#2b2b2b', bg = '#ff6000', bold = true })
+      vim.api.nvim_set_hl(0, 'SnacksPickerPrompt', { fg = '#ff6000', bg = '#2b2b2b' })
       vim.api.nvim_set_hl(0, 'SnacksPickerListCursorLine', { fg = '#2b2b2b', bg = '#80401a' })
       vim.api.nvim_set_hl(0, 'SnacksTitle', { fg = '#ff6000', bg = 'none' })
       vim.api.nvim_set_hl(0, 'SnacksPickerCol', { fg = '#ff6000', bg = 'none' })

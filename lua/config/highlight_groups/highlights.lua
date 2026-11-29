@@ -14,8 +14,7 @@ vim.api.nvim_set_hl(0, 'Visual', { fg = '#1bfd9c', bg = 'none' })
 -- Changes the color of the snacks picker body (not the header/search input box)
 vim.api.nvim_set_hl(0, 'SnacksPicker', { bg = 'none', fg = 'none' })
 -- Changes the color of the Snacks picker prompt (search field)
--- Inverted: dark text on the orange accent (fg/bg swapped vs. the old orange-on-none).
-vim.api.nvim_set_hl(0, 'SnacksPickerPrompt', { fg = '#2b2b2b', bg = '#ff4400', bold = true })
+vim.api.nvim_set_hl(0, 'SnacksPickerPrompt', { fg = '#ff4400', bg = 'none' })
 -- Changes the color of the Snacks input border
 vim.api.nvim_set_hl(0, 'SnacksPickerInputBorder', { fg = '#ff4400', bg = 'none' })
 -- Changes the color of the Snacks picker title

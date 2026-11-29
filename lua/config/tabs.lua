@@ -229,31 +229,6 @@ local function group_icon_segment(group, count, lnum)
     .. highlight("TabGroupIcon", icon .. " ")
 end
 
---  Snacks picker tab (shown while a picker is open)
--- =============================================================================
-
---- Icon per Snacks picker source.  Unknown sources use the generic picker icon.
-local PICKER_ICONS = {
-  explorer   = "󰙅",
-  git_status = "󰊢",
-  git_log    = "󰊢",
-  git_diff   = "󰊢",
-  files      = "󰈞",
-  grep       = "󰍉",
-  buffers    = "󰓩",
-  recent     = "󰋚",
-  lines      = "󰗚",
-  help       = "󰋖",
-  keymaps    = "󰌌",
-}
-local PICKER_ICON_FALLBACK = "󰍉"
-
---- Tab segment for an open picker: icon + source name, in its own highlight.
-local function picker_segment(source)
-  local icon = PICKER_ICONS[source] or PICKER_ICON_FALLBACK
-  return "%#TabPicker# " .. icon .. " " .. source:gsub("%%", "%%%%") .. " %#TabPickerCap#"
-end
-
 --- Main render function for a window's winbar (PURE — does not mutate state).
 ---
 --- Group follows the WINDOW'S buffer (design Q4 option c): the window always
@@ -261,16 +236,6 @@ end
 --- force-inserted.  Members are listed in ASCENDING GLOBAL MRU RANK order;
 --- the current buffer is always rank #1, so it is naturally leftmost.
 local function render(winid)
-  -- While a Snacks picker is open over this window, the tab bar becomes a
-  -- single picker segment (icon + the picker's source name) instead of the
-  -- buffer tabs.
-  if MRU.active_picker_main_window() == winid then
-    local source = MRU.active_picker_source()
-    if source then
-      return picker_segment(source)
-    end
-  end
-
   -- While a Snacks picker is open, its PREVIEW window shows a merely-
   -- highlighted buffer.  Display that buffer as the "current" tab so the
   -- tabline tracks the preview, WITHOUT changing MRU order (design option b;
@@ -429,9 +394,6 @@ local function ensure_highlights()
     TabLeadSel       = { fg = "#ff4400", bg = "#8c8c8c", bold = true },
     TabLeadUnsel     = { fg = "#2b2b2b", bg = "#5c5c5c" },
     TabOverflow      = { fg = "#ff4400", bg = "#2b2b2b", bold = true },
-    -- Snacks picker segment: accent green, distinct from the orange buffer tabs.
-    TabPicker        = { fg = "#2b2b2b", bg = "#1bfd9c", bold = true },
-    TabPickerCap     = { fg = "#1bfd9c", bg = "#2b2b2b" },
     TabModified      = { fg = "#ff4400", bg = "#2b2b2b" },
     -- Resets highlight so the trailing area after the last tab blends into the
     -- window/terminal background (no fg/bg).

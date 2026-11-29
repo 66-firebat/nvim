@@ -149,7 +149,10 @@ return {
           -- Same vertical split as the global picker: list + search bar on the
           -- left, preview on the right, filling the editor.
           layout = {
-            reverse = true,
+            -- Top-down list (reverse = false) so the tree connectors (├╴ / └╴)
+            -- match the on-screen order. The search bar stays at the bottom
+            -- because the input is placed after the list in the layout.
+            reverse = false,
             layout = {
               box = "horizontal",
               backdrop = false,

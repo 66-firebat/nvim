@@ -136,7 +136,7 @@ return {
       vim.api.nvim_set_hl(0, "FlashCurrent",  { fg = "#ff4400", bg = "#2b2b2b" })
       -- The "everything that is NOT current or matched" text while flash is
       -- active.  Change this group's fg/bg to restyle the dimmed buffer text.
-      vim.api.nvim_set_hl(0, "FlashBackdrop", { fg = "#d3d3d3", bg = "#2b2b2b" })
+      vim.api.nvim_set_hl(0, "FlashBackdrop", { fg = "#4a4a4a", bg = "#2b2b2b" })
     end,
     -- stylua: ignore
     keys = {

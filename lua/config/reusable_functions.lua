@@ -426,7 +426,7 @@ end
 
 --- Nerd Font glyphs for a buffer count (1->󰲠, 2->󰲢, ..., 9->󰲰, 10+->󰲲),
 --- matching Emacs MRU-tabs.el `my/ct--overflow-icons`.
-local overflow_icons = { "󰲠", "󰎧", "󰎪", "󰎭", "󰎱", "󰎳", "󰎶", "󰎹", "󰲰", "󰲲" }
+local overflow_icons = { "󰲠", "󰲢", "󰲤", "󰲦", "󰲨", "󰲪", "󰲬", "󰲮", "󰲰", "󰲲" }
 
 --- Return the Nerd Font glyph for a buffer count (1..10+).
 function M.buffer_count_icon(count)

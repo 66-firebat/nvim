@@ -48,7 +48,7 @@ local function with_prompts(sources)
   for _, name in ipairs(PICKER_SOURCES) do
     sources[name] = sources[name] or {}
     if sources[name].prompt == nil then
-      sources[name].prompt = " 󰠠  " .. name .. "  "
+      sources[name].prompt = "  󰠠  " .. name .. " "
     end
   end
   return sources
@@ -185,7 +185,7 @@ return {
         -- Explorer-specific overrides (win over the global picker layout below).
         explorer = {
           -- One-line prompt: icon + picker label, then the typed search text.
-          prompt = " 󰠠  explorer  ",
+          prompt = "  󰠠  explorer ",
           -- Same vertical split as the global picker: list + search bar on the
           -- left, preview on the right, filling the editor.
           layout = {

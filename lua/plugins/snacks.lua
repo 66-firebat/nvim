@@ -175,7 +175,7 @@ return {
             { win = "preview", title = "{preview}", height = 0.5, border = { "", "-", "", "", "", "", "", "" } },
             {
               win = "list",
-              border = "none",
+              border = { "", "-", "", "", "", "", "", "" },
               wo = {
                 number = false,
                 signcolumn = "no",
@@ -210,7 +210,7 @@ return {
                 { win = "preview", title = "{preview}", height = 0.5, border = { "", "-", "", "", "", "", "", "" } },
                 {
                   win = "list",
-                  border = "none",
+                  border = { "", "-", "", "", "", "", "", "" },
                   wo = {
                     number = false,
                     signcolumn = "no",

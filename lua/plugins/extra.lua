@@ -106,26 +106,37 @@ return {
     ---@type Flash.Config
     opts = {
       highlight = {
-        backdrop = false, -- don't dim non-matching text during flash
+        -- Dim ALL non-matching text while flash is active.  The colour it uses
+        -- is the `FlashBackdrop` highlight group (set in `config` below:
+        -- fg=#d3d3d3, bg=#2b2b2b).  Matches/current/labels are painted on top
+        -- with higher extmark priority, so they keep their own colours.
+        backdrop = true,
       },
       -- Do NOT write to Neovim's native jumplist from flash.  C-o/C-i drive the
       -- custom GLOBAL ring (config/jumplist.lua) which is our single source of
       -- truth; flash doing `normal! m'` would feed an orphaned second ring.
       jump = { jumplist = false },
       modes = {
-        search = {enabled = true},
+        -- `/` search: enable the backdrop (flash defaults it OFF for search).
+        search = { enabled = true, highlight = { backdrop = true } },
         char = {
           enabled = false, -- enable Flash for f/F/t/T
           jump_labels = true, -- show labels on matches
-          highlight = { backdrop = false }, -- don't dim during operator-pending flash (df/yf/cf)
+          -- Operator-pending flash (df/yf/cf): dim too.
+          highlight = { backdrop = true },
         },
+        -- Not bound here (S is commented out) but keep it consistent.
+        treesitter = { highlight = { backdrop = true } },
       },
     },
     config = function(_, opts)
       require("flash").setup(opts)
-      vim.api.nvim_set_hl(0, "FlashLabel",   { fg = "#1bfd9c", bg = "#2b2b2b" })
-      vim.api.nvim_set_hl(0, "FlashMatch",   { fg = "#ff4400", bg = "#2b2b2b" })
-      vim.api.nvim_set_hl(0, "FlashCurrent", { fg = "#ff4400", bg = "#2b2b2b" })
+      vim.api.nvim_set_hl(0, "FlashLabel",    { fg = "#1bfd9c", bg = "#2b2b2b" })
+      vim.api.nvim_set_hl(0, "FlashMatch",    { fg = "#ff4400", bg = "#2b2b2b" })
+      vim.api.nvim_set_hl(0, "FlashCurrent",  { fg = "#ff4400", bg = "#2b2b2b" })
+      -- The "everything that is NOT current or matched" text while flash is
+      -- active.  Change this group's fg/bg to restyle the dimmed buffer text.
+      vim.api.nvim_set_hl(0, "FlashBackdrop", { fg = "#d3d3d3", bg = "#2b2b2b" })
     end,
     -- stylua: ignore
     keys = {

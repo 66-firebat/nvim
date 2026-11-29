@@ -117,9 +117,9 @@ return {
       },
       layout = {
         -- Vertical split: list + search bar on the LEFT, preview on the RIGHT.
-        -- Top-down list (content flows normally); the search bar stays at the
-        -- bottom because the input is the last row of the layout.
-        reverse = false,
+        -- Bottom-up list (content flows bottom to top); the search bar stays at
+        -- the bottom because the input is the last row of the layout.
+        reverse = true,
         layout = {
           box = "vertical",
           backdrop = false,
@@ -157,10 +157,10 @@ return {
           -- Same vertical split as the global picker: list + search bar on the
           -- left, preview on the right, filling the editor.
           layout = {
-            -- Top-down list (reverse = false) so the tree connectors (├╴ / └╴)
-            -- match the on-screen order. The search bar stays at the bottom
-            -- because the input is placed after the list in the layout.
-            reverse = false,
+            -- Bottom-up list (reverse = true). The search bar stays at the bottom
+            -- because the input is placed after the list. Tree connectors
+            -- (├╴ / └╴) may render reversed while this is on.
+            reverse = true,
             layout = {
               box = "vertical",
               backdrop = false,

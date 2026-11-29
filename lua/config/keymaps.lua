@@ -303,12 +303,15 @@ vim.keymap.set("n", "<leader>bo", M.close_other_buffers, { desc = "Close all oth
 -- transparent) and open it in satty (fullscreen, scroll/zoom/annotate).
 vim.keymap.set("n", "<leader>J", M.math_image_buffer, { desc = "Math -> satty equation image" })
 
+-- Every vim mode, for the Alt+g git chords below.
+local ALL_MODES = { "n", "v", "x", "s", "o", "i", "c", "t" }
+
 -- Git status picker (Snacks): one entry per `git status --porcelain` line.
 -- Enter = state-aware fugitive diff, Shift+Enter = edit file.  See
 -- lua/plugins/snacks.lua (picker.sources.git_status).
 -- If the repo is clean, show the normal `git status` output; if not a git
 -- repo, notify instead of opening an empty picker.
-vim.keymap.set("n", "<leader>gs", function()
+vim.keymap.set(ALL_MODES, "<M-g>s", function()
   local rev = vim.fn.system({ "git", "rev-parse", "--is-inside-work-tree" })
   if vim.v.shell_error ~= 0 then
     vim.notify("not a git repo", vim.log.levels.WARN)
@@ -324,8 +327,8 @@ end, { desc = "Git Status" })
 
 -- Git pickers / tools (moved here from lua/plugins/snacks.lua so all keymaps
 -- live in one place).  Snacks loads eagerly (lazy = false), so Snacks.* is safe.
-vim.keymap.set("n", "<leader>gb", function() Snacks.picker.git_branches() end, { desc = "Git Branches" })
-vim.keymap.set("n", "<leader>gl", function() Snacks.picker.git_log() end, { desc = "Git Log" })
+vim.keymap.set(ALL_MODES, "<M-g>b", function() Snacks.picker.git_branches() end, { desc = "Git Branches" })
+vim.keymap.set(ALL_MODES, "<M-g>l", function() Snacks.picker.git_log() end, { desc = "Git Log" })
 vim.keymap.set("n", "<leader>gL", function() Snacks.picker.git_log_line() end, { desc = "Git Log Line" })
 vim.keymap.set("n", "<leader>gS", function() Snacks.picker.git_stash() end, { desc = "Git Stash" })
 vim.keymap.set("n", "<leader>gd", function() Snacks.picker.git_diff() end, { desc = "Git Diff (Hunks)" })

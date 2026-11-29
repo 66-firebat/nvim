@@ -153,6 +153,47 @@ function M.preview_origin_window()
   return nil
 end
 
+--- Return the source name of the open Snacks picker (e.g. "explorer",
+--- "git_status", "files"), or nil when no picker is open.  Used by tabs.lua to
+--- label the tab bar while a picker is up.  Falls back to the picker title.
+---@return string|nil
+function M.active_picker_source()
+  local ok, snacks = pcall(require, "snacks")
+  if not ok then
+    return nil
+  end
+  local ok2, pickers = pcall(function()
+    return snacks.picker.get()
+  end)
+  if not ok2 or type(pickers) ~= "table" or #pickers == 0 then
+    return nil
+  end
+  local pk = pickers[#pickers]
+  return pk.opts and pk.opts.source or pk.title or "picker"
+end
+
+--- Return the main (editing) window of the open Snacks picker — the window the
+--- picker was opened from and is covering — or nil when no picker is open.
+---@return integer|nil
+function M.active_picker_main_window()
+  local ok, snacks = pcall(require, "snacks")
+  if not ok then
+    return nil
+  end
+  local ok2, pickers = pcall(function()
+    return snacks.picker.get()
+  end)
+  if not ok2 or type(pickers) ~= "table" or #pickers == 0 then
+    return nil
+  end
+  local pk = pickers[#pickers]
+  local main = pk.main
+  if main and vim.api.nvim_win_is_valid(main) then
+    return main
+  end
+  return nil
+end
+
 --- Return the buffer currently shown in an open picker's PREVIEW window, or nil.
 --- render() treats this as the "current" buffer for display purposes only.
 ---@return integer|nil

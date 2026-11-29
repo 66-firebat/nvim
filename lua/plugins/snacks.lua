@@ -171,7 +171,9 @@ return {
               row = 1,
               col = 0,
               height = function()
-                return math.max(vim.o.lines - 3, 1)
+                -- Rows 1 .. lines-1: below the winbar, down to the last editor row
+                -- (covers the statusline like the global picker does).
+                return math.max(vim.o.lines - 1, 1)
               end,
               border = "none",
               box = "vertical",

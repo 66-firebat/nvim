@@ -164,12 +164,11 @@ return {
           -- statusline (lualine). relative = editor, computed row/height.
           relative = "editor",
           width = 0,
+          -- Full height: row 1 (row 0 is the tabline) down to the last editor row.
           height = function()
-            return math.floor(vim.o.lines / 2) + 1
+            return vim.o.lines - 1
           end,
-          row = function()
-            return vim.o.lines - math.floor(vim.o.lines / 2) - 1
-          end,
+          row = 1,
           col = 0,
           border = "none",
           box = "vertical",
@@ -202,11 +201,9 @@ return {
               relative = "editor",
               width = 0,
               height = function()
-                return math.floor(vim.o.lines / 2) + 1
+                return vim.o.lines - 1
               end,
-              row = function()
-                return vim.o.lines - math.floor(vim.o.lines / 2) - 1
-              end,
+              row = 1,
               col = 0,
               border = "none",
               box = "vertical",

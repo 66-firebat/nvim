@@ -146,24 +146,31 @@ return {
       sources = {
         -- Explorer-specific overrides (win over the global picker layout below).
         explorer = {
-          -- FULL-WINDOW tree instead of the global bottom-half split: in snacks'
-          -- layout engine width/height 0 means "full size".
+          -- Same vertical split as the global picker: list + search bar on the
+          -- left, preview on the right, filling the editor.
           layout = {
-            preview = false,
+            reverse = true,
             layout = {
+              box = "horizontal",
               backdrop = false,
+              position = "float",
               width = 0,
               height = 0,
+              row = 0,
+              col = 0,
               border = "none",
-              box = "vertical",
               {
-                win = "input",
-                height = 1,
-                border = "bottom",
-                title = "{title} {live} {flags}",
-                title_pos = "center",
+                box = "vertical",
+                { win = "list", border = "none" },
+                {
+                  win = "input",
+                  height = 1,
+                  border = "top",
+                  title = "{title} {live} {flags}",
+                  title_pos = "center",
+                },
               },
-              { win = "list", border = "none" },
+              { win = "preview", title = "{preview}", width = 0.5, border = "left" },
             },
           },
           -- Git info per entry.  Snacks gets this from `git status --porcelain`

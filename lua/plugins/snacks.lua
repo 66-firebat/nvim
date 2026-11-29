@@ -123,8 +123,11 @@ return {
           backdrop = false,
           position = "float",
           width = 0,
-          height = 0,
-          row = 0,
+          -- Start below the tabs winbar (row 1) and span to the last editor row.
+          height = function()
+            return math.max(vim.o.lines - 1, 1)
+          end,
+          row = 1,
           col = 0,
           border = "none",
           {
@@ -166,8 +169,11 @@ return {
               backdrop = false,
               position = "float",
               width = 0,
-              height = 0,
-              row = 0,
+              -- Start below the tabs winbar (row 1) and span to the last editor row.
+              height = function()
+                return math.max(vim.o.lines - 1, 1)
+              end,
+              row = 1,
               col = 0,
               border = "none",
               {

@@ -393,7 +393,13 @@ return {
       end,
       desc = "Search Notifications",
     },
-    -- (removed) "<leader>e" was Snacks.explorer(); now bound to spawn_broot in keymaps.lua
+    {
+      "<leader>e",
+      function()
+        Snacks.explorer()
+      end,
+      desc = "Explorer",
+    },
     -- Buffer picker: now bound to <M-i> in keymaps.lua (so it also works in
     -- terminal mode).  Not defined here to avoid a duplicate mapping.
     {

@@ -116,25 +116,51 @@ return {
         },
       },
       layout = {
-        -- Sidebar preset: a left-hand panel (search bar at the bottom, list
-        -- reversed so the best match sits next to the input, preview below).
-        preset = "sidebar",
-        reverse = true,
+
+        preview = "main",
         layout = {
-          position = "left",
+          backdrop = false,
+          height = 0.5,
+          position = "bottom",
+          border = "none",
           box = "vertical",
+          {
+            win = "input",
+            height = 1,
+            border = true,
+            title = "{title} {live} {flags}",
+            title_pos = "center",
+          },
           { win = "list", border = "none" },
-          { win = "input", height = 1, border = "top", title = "{title} {live} {flags}", title_pos = "center" },
           { win = "preview", title = "{preview}", height = 0.4, border = "top" },
         },
+
       },
       prompt = "  : ",
       enabled = true,
       sources = {
         -- Explorer-specific overrides (win over the global picker layout below).
         explorer = {
-          -- No layout override: the explorer uses the global 50% split layout
-          -- like every other snacks picker.
+          -- FULL-WINDOW tree instead of the global bottom-half split: in snacks'
+          -- layout engine width/height 0 means "full size".
+          layout = {
+            preview = false,
+            layout = {
+              backdrop = false,
+              width = 0,
+              height = 0,
+              border = "none",
+              box = "vertical",
+              {
+                win = "input",
+                height = 1,
+                border = "bottom",
+                title = "{title} {live} {flags}",
+                title_pos = "center",
+              },
+              { win = "list", border = "none" },
+            },
+          },
           -- Git info per entry.  Snacks gets this from `git status --porcelain`
           -- (the same data gitsigns uses): a status icon is drawn right-aligned
           -- per file, aggregated onto closed directories, and the filename is

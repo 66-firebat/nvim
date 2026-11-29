@@ -1,7 +1,7 @@
 -- File-local flag: is the snacks image math HOVER enabled?  Mirrors
 -- vim.g.snacks_math_hover but kept as a Lua upvalue so the per-cursor-move hot
--- path never does a vim.g (VimL) round-trip.  Updated only by the <leader>uj
--- toggle (see init) and read by the gated doc.hover()/_attach() in config.
+-- path never does a vim.g (VimL) round-trip.  Toggled via the <leader>t
+-- feature picker (config/toggles.lua)
 local math_hover_on = true
 
 -- True if BUF is a document whose filetype has a treesitter `images.scm` (the
@@ -78,10 +78,12 @@ return {
     },
     indent = { enabled = false },
     input = { enabled = true },
-    -- Toggle (<leader>u) glyphs: ON =  (U+F192), OFF =  (U+F1DB), both
-    -- colored #1bfd9c via the `glow` name -> WhichKeyIconGlow highlight group
-    -- (defined in config/highlight_groups/highlights.lua).  which-key icon
-    -- `color` is a NAME (it builds `WhichKeyIcon<Name>`), not a hex value.
+    -- Default Snacks.toggle glyphs (shown by which-key if a toggle is ever
+    -- mapped; the <leader>t picker uses its own circle icons instead):
+    -- ON =  (U+F192), OFF =  (U+F1DB), both colored #1bfd9c via the `glow`
+    -- name -> WhichKeyIconGlow highlight group (config/highlight_groups/
+    -- highlights.lua).  which-key icon `color` is a NAME (it builds
+    -- `WhichKeyIcon<Name>`), not a hex value.
     toggle = {
       icon = {
         enabled = vim.fn.nr2char(0xF192) .. " ",
@@ -638,13 +640,6 @@ return {
       end,
       desc = "Undo History",
     },
-    {
-      "<leader>uC",
-      function()
-        Snacks.picker.colorschemes()
-      end,
-      desc = "Colorschemes",
-    },
     -- LSP
     {
       "gd",
@@ -762,13 +757,6 @@ return {
       desc = "Lazygit",
     },
     {
-      "<leader>un",
-      function()
-        Snacks.notifier.hide()
-      end,
-      desc = "Dismiss All Notifications",
-    },
-    {
       "<c-/>",
       function()
         Snacks.terminal()
@@ -830,20 +818,34 @@ return {
         end
         vim.print = _G.dd -- Override print to use snacks for `:=` command
 
-        -- Create some toggle mappings
-        Snacks.toggle.option("spell", { name = "Spelling" }):map("<leader>us")
-        Snacks.toggle.option("wrap", { name = "Wrap" }):map("<leader>uw")
-        Snacks.toggle.option("relativenumber", { name = "Relative Number" }):map("<leader>uL")
-        Snacks.toggle.diagnostics():map("<leader>ud")
-        Snacks.toggle.line_number():map("<leader>ul")
-        Snacks.toggle
-        .option("conceallevel", { off = 0, on = vim.o.conceallevel > 0 and vim.o.conceallevel or 2 })
-        :map("<leader>uc")
-        Snacks.toggle.treesitter():map("<leader>uT")
-        Snacks.toggle.option("background", { off = "light", on = "dark", name = "Dark Background" }):map("<leader>ub")
-        Snacks.toggle.inlay_hints():map("<leader>uh")
-        Snacks.toggle.indent():map("<leader>ug")
-        Snacks.toggle.dim():map("<leader>uD")
+        -- Register feature toggles.  There are NO individual keymaps for
+        -- these — they are all surfaced through the `<leader>t` picker
+        -- (config/toggles.lua), which auto-collects Snacks.toggle.toggles.
+        Snacks.toggle.option("spell", { name = "Spelling" })
+        Snacks.toggle.option("wrap", { name = "Wrap" })
+        Snacks.toggle.option("relativenumber", { name = "Relative Number" })
+        Snacks.toggle.diagnostics()
+        Snacks.toggle.line_number()
+        Snacks.toggle.option(
+          "conceallevel",
+          { name = "Conceal Level", off = 0, on = vim.o.conceallevel > 0 and vim.o.conceallevel or 2 }
+        )
+        Snacks.toggle.treesitter()
+        Snacks.toggle.option("background", { off = "light", on = "dark", name = "Dark Background" })
+        Snacks.toggle.inlay_hints()
+        Snacks.toggle.indent()
+        Snacks.toggle.dim()
+        -- Screenkey statusline component (previously <leader>ut).
+        Snacks.toggle.new({
+          id = "screenkey",
+          name = "Screenkey",
+          get = function()
+            return vim.g.screenkey_statusline_component == true
+          end,
+          set = function(state)
+            vim.g.screenkey_statusline_component = state
+          end,
+        })
         -- Toggle the snacks image math HOVER.  Backed by the Lua upvalue
         -- `math_hover_on` (fast hot path) + vim.g.snacks_math_hover (exposed).
         -- Toggling also attaches/detaches the per-move hover autocmd so that
@@ -890,7 +892,6 @@ return {
             end
           end,
         })
-        :map("<leader>uj")
       end,
     })
   end,

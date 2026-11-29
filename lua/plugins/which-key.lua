@@ -29,11 +29,9 @@ return {
         { "<leader>R", group = "Replace" },
         { "<leader>l", group = "LSP" },
         { "<leader>c", group = "LSP (Trouble)" },
-        { "<leader>t", group = "Test" },
         { "<leader>D", group = "Debugger" },
         { "<leader>s", group = "Search" },
         { "<leader>x", group = "diagnostics/quickfix (Trouble)" },
-        { "<leader>u", group = "Toggle Features" },
         { "<leader>W", group = "Workspace" },
         { "[",         group = "prev" },
         { "]",         group = "next" },
@@ -48,6 +46,13 @@ return {
         require("which-key").show({ global = false })
       end,
       desc = "Buffer Local Keymaps (which-key)",
+    },
+    {
+      "<leader>t",
+      function()
+        require("config.toggles").open()
+      end,
+      desc = "Toggles",
     },
   },
 }

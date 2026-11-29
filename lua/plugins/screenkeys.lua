@@ -8,12 +8,7 @@ return {
       height = 1,
     },
   },
-  keys = {
-    {
-      "<leader>ut",
-      "<CMD>Screenkey toggle_statusline_component<CR>",
-      desc = "[screenkey: toggle screenkey]",
-    },
-  },
+  -- The statusline component is toggled via the `<leader>t` feature picker
+  -- (registered as a Snacks.toggle in lua/plugins/snacks.lua init).
 }
 

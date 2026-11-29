@@ -49,7 +49,7 @@ local PICKER_SOURCES = {
 --   icon, start cap, bold label, end cap, block, space.
 -- Change the look here only; all pickers, the explorer and the default use it.
 local function picker_prompt(label)
-  return "%#PickerPrompt# 󰠠 %#PickerPromptStartCap# %#PickerPromptLabel#" .. label .. "%#PickerPromptEndCap#█ %*"
+  return "%#PickerPrompt# 󰣕 %#PickerPromptStartCap# %#PickerPromptLabel#" .. label .. "%#PickerPromptEndCap#█ : %*"
 end
 
 local function with_prompts(sources)

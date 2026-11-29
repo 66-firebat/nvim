@@ -160,8 +160,17 @@ return {
         preview = "main",
         layout = {
           backdrop = false,
-          height = 0.5,
-          position = "bottom",
+          -- Bottom half, extended to the last editor row so it covers the
+          -- statusline (lualine). relative = editor, computed row/height.
+          relative = "editor",
+          width = 0,
+          height = function()
+            return math.floor(vim.o.lines / 2) + 1
+          end,
+          row = function()
+            return vim.o.lines - math.floor(vim.o.lines / 2) - 1
+          end,
+          col = 0,
           border = "none",
           box = "vertical",
           {
@@ -173,7 +182,7 @@ return {
               statuscolumn = "%!v:lua.require('config.statuscolumn').render()",
             },
           },
-          { win = "preview", title = "{preview}", height = 0.4, border = "top" },
+          { win = "preview", title = "{preview}", height = 0.4, border = { "", "┄", "", "", "", "", "", "" } },
           { win = "input", height = 1, border = { "", "┄", "", "", "", "", "", "" } },
         },
       },
@@ -192,8 +201,15 @@ return {
             preview = "main",
             layout = {
               backdrop = false,
-              height = 0.5,
-              position = "bottom",
+              relative = "editor",
+              width = 0,
+              height = function()
+                return math.floor(vim.o.lines / 2) + 1
+              end,
+              row = function()
+                return vim.o.lines - math.floor(vim.o.lines / 2) - 1
+              end,
+              col = 0,
               border = "none",
               box = "vertical",
               {
@@ -205,7 +221,7 @@ return {
                   statuscolumn = "%!v:lua.require('config.statuscolumn').render()",
                 },
               },
-              { win = "preview", title = "{preview}", height = 0.4, border = "top" },
+              { win = "preview", title = "{preview}", height = 0.4, border = { "", "┄", "", "", "", "", "", "" } },
               { win = "input", height = 1, border = { "", "┄", "", "", "", "", "", "" } },
             },
           },

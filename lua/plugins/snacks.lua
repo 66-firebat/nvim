@@ -24,6 +24,36 @@ local function is_math_buffer(buf)
   return vim.tbl_contains(langs, lang)
 end
 
+-- Every snacks picker/explorer source gets a one-line search bar prompt:
+-- "󰪟  <source>  " (icon + picker name, then the typed text).  Existing
+-- per-source entries in `sources` are kept; missing ones get the generic prompt.
+local PICKER_SOURCES = {
+  "autocmds", "buffers", "explorer", "cliphist", "colorschemes",
+  "command_history", "commands", "diagnostics", "diagnostics_buffer",
+  "files", "gh_issue", "gh_pr", "gh_diff", "gh_reactions", "gh_labels",
+  "gh_actions", "git_branches", "git_files", "git_grep", "git_log",
+  "git_log_file", "git_log_line", "git_stash", "git_status", "git_diff",
+  "grep", "grep_buffers", "grep_word", "help", "highlights", "icons",
+  "jumps", "keymaps", "lazy", "lines", "loclist", "lsp_config",
+  "lsp_declarations", "lsp_definitions", "lsp_implementations",
+  "lsp_incoming_calls", "lsp_outgoing_calls", "lsp_references",
+  "lsp_symbols", "lsp_type_definitions", "man", "marks", "notifications",
+  "pickers", "picker_actions", "picker_format", "picker_layouts",
+  "picker_preview", "projects", "qflist", "recent", "registers", "resume",
+  "scratch", "search_history", "select", "smart", "spelling", "tags",
+  "treesitter", "undo", "zoxide",
+}
+
+local function with_prompts(sources)
+  for _, name in ipairs(PICKER_SOURCES) do
+    sources[name] = sources[name] or {}
+    if sources[name].prompt == nil then
+      sources[name].prompt = "󰪟  " .. name .. "  "
+    end
+  end
+  return sources
+end
+
 return {
   "folke/snacks.nvim",
   priority = 1000,
@@ -146,12 +176,12 @@ return {
             { win = "preview", title = "{preview}", width = 0.5, border = "left" },
           },
           -- Search bar: full width, on its own row at the bottom.
-          { win = "input", height = 1, border = "none", title = "󰪟  {source}", title_pos = "left" },
+          { win = "input", height = 1, border = "none" },
         },
       },
       prompt = "  : ",
       enabled = true,
-      sources = {
+      sources = with_prompts({
         -- Explorer-specific overrides (win over the global picker layout below).
         explorer = {
           -- One-line prompt: icon + picker label, then the typed search text.
@@ -189,7 +219,7 @@ return {
                 { win = "preview", title = "{preview}", width = 0.5, border = "left" },
               },
               -- Search bar: full width, on its own row at the bottom.
-              { win = "input", height = 1, border = "none", title = "󰪟  {source}", title_pos = "left" },
+              { win = "input", height = 1, border = "none" },
             },
           },
           -- Git info per entry.  Snacks gets this from `git status --porcelain`
@@ -305,7 +335,7 @@ return {
             end,
           },
         },
-      },
+      }),
     },
     quickfile = { enabled = true },
     scope = { enabled = true },

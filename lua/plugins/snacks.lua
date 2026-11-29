@@ -117,13 +117,16 @@ return {
       },
       layout = {
         -- Telescope preset (search bar at the bottom, list reversed so the best
-        -- match sits next to the input, preview on the right), anchored to the
-        -- TOP of the screen.
+        -- match sits next to the input, preview on the right), filling the
+        -- whole buffer area: width/height 0 = full size.
         preset = "telescope",
         reverse = true,
         layout = {
-          position = "top",
-          height = 0.5,
+          width = 0,
+          height = 0,
+          position = "float",
+          row = 0,
+          col = 0,
         },
       },
       prompt = "  : ",

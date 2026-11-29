@@ -4,13 +4,6 @@
 -- feature picker (config/toggles.lua)
 local math_hover_on = true
 
--- Dashed picker borders.  snacks accepts an 8-element border list in the order
--- {top-left, top, top-right, right, bottom-right, bottom, bottom-left, left}.
--- DASHED_TOP separates the search bar from the list; DASHED_LEFT separates the
--- preview from the list.
-local DASHED_TOP = { "", "┄", "", "", "", "", "", "" }
-local DASHED_LEFT = { "", "", "", "", "", "", "", "┆" }
-
 -- True if BUF is a document whose filetype has a treesitter `images.scm` (the
 -- same set snacks.image's FileType handler attaches to: latex, markdown, typst,
 -- html, ...).  Used to re-attach ONLY math buffers when the toggle turns on.
@@ -150,10 +143,10 @@ return {
                 statuscolumn = "%!v:lua.require('config.statuscolumn').render()",
               },
             },
-            { win = "preview", title = "{preview}", width = 0.5, border = DASHED_LEFT },
+            { win = "preview", title = "{preview}", width = 0.5, border = "left" },
           },
           -- Search bar: full width, on its own row at the bottom.
-          { win = "input", height = 1, border = DASHED_TOP, title = "{title} {live} {flags}", title_pos = "center" },
+          { win = "input", height = 1, border = "top", title = "{title} {live} {flags}", title_pos = "center" },
         },
       },
       prompt = "  : ",
@@ -191,10 +184,10 @@ return {
                     statuscolumn = "%!v:lua.require('config.statuscolumn').render()",
                   },
                 },
-                { win = "preview", title = "{preview}", width = 0.5, border = DASHED_LEFT },
+                { win = "preview", title = "{preview}", width = 0.5, border = "left" },
               },
               -- Search bar: full width, on its own row at the bottom.
-              { win = "input", height = 1, border = DASHED_TOP, title = "{title} {live} {flags}", title_pos = "center" },
+              { win = "input", height = 1, border = "top", title = "{title} {live} {flags}", title_pos = "center" },
             },
           },
           -- Git info per entry.  Snacks gets this from `git status --porcelain`

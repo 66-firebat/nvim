@@ -116,25 +116,15 @@ return {
         },
       },
       layout = {
-
-        preview = "main",
+        -- Telescope preset (search bar at the bottom, list reversed so the best
+        -- match sits next to the input, preview on the right), anchored to the
+        -- TOP of the screen.
+        preset = "telescope",
+        reverse = true,
         layout = {
-          backdrop = false,
+          position = "top",
           height = 0.5,
-          position = "bottom",
-          border = "none",
-          box = "vertical",
-          {
-            win = "input",
-            height = 1,
-            border = true,
-            title = "{title} {live} {flags}",
-            title_pos = "center",
-          },
-          { win = "list", border = "none" },
-          { win = "preview", title = "{preview}", height = 0.4, border = "top" },
         },
-
       },
       prompt = "  : ",
       enabled = true,

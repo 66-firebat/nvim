@@ -3,13 +3,13 @@
 --
 --  `<leader>t` opens a snacks picker that lists every registered
 --  `Snacks.toggle` (registered in lua/plugins/snacks.lua's init).  Each row
---  shows a state icon plus an `Enable <Name>` / `Disable <Name>` label;
+--  shows just a state icon plus the toggle's name (e.g. " Indent Guides");
 --  confirming a row flips that feature and the picker refreshes IN PLACE, so
 --  you can toggle several without reopening it.
 --
 --  Icons (Nerd Font):
---    U+F10C  empty circle  -> feature OFF  -> row reads "Enable  <Name>"
---    U+F111  filled circle -> feature ON   -> row reads "Disable <Name>"
+--    U+F10C  empty circle  -> feature OFF
+--    U+F111  filled circle -> feature ON
 -- =============================================================================
 
 local M = {}
@@ -37,14 +37,14 @@ end
 ---@return table
 local function make_item(toggle)
   local on = toggle:get()
-  local label = (on and "Disable " or "Enable ") .. (toggle.opts.name or "?")
+  local name = toggle.opts.name or "?"
   return {
     toggle = toggle,
     on = on,
-    -- `text` is what the fuzzy matcher searches against (readable label only).
-    text = label,
-    -- `display` is what actually gets rendered (icon + label).
-    display = (on and ICON_ON or ICON_OFF) .. " " .. label,
+    -- `text` is what the fuzzy matcher searches against.
+    text = name,
+    -- `display` is what actually gets rendered (state icon + name).
+    display = (on and ICON_ON or ICON_OFF) .. " " .. name,
   }
 end
 

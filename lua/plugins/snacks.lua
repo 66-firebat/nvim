@@ -146,40 +146,19 @@ return {
         },
       },
       layout = {
-        -- Vertical split: list + search bar on the LEFT, preview on the RIGHT.
-        -- Top-down list (content flows top to bottom); the search bar is the
-        -- first row of the layout, so it sits at the top.
+        -- Stacked 50% picker at the bottom of the screen: search bar on top, then
+        -- the list, then the preview. Content flows top to bottom.
         reverse = false,
+        preview = "main",
         layout = {
-          box = "vertical",
           backdrop = false,
-          position = "float",
-          width = 0,
-          -- 50% of the screen, anchored to the bottom half (like the earlier
-          -- bottom 50% split).
-          height = function()
-            return math.floor(vim.o.lines / 2)
-          end,
-          row = function()
-            return vim.o.lines - math.floor(vim.o.lines / 2)
-          end,
-          col = 0,
+          height = 0.5,
+          position = "bottom",
           border = "none",
-          -- Search bar: full width, on its own row at the top.
+          box = "vertical",
           { win = "input", height = 1, border = "none" },
-          {
-            box = "horizontal",
-            {
-              win = "list",
-              border = "none",
-              wo = {
-                number = false,
-                signcolumn = "no",
-                statuscolumn = "%!v:lua.require('config.statuscolumn').render()",
-              },
-            },
-            { win = "preview", title = "{preview}", width = 0.5, border = "left" },
-          },
+          { win = "list", border = "none" },
+          { win = "preview", title = "{preview}", height = 0.4, border = "top" },
         },
       },
       prompt = "%#PickerPrompt# 󰠠 %#PickerPromptStartCap# %#PickerPromptLabel#" .. "search" .. "%#PickerPromptEndCap# %*",
@@ -191,39 +170,19 @@ return {
           prompt = "%#PickerPrompt# 󰠠 %#PickerPromptStartCap# %#PickerPromptLabel#" .. "explorer" .. "%#PickerPromptEndCap# %*",
           -- Same vertical split as the global picker: list + search bar on the
           -- left, preview on the right, filling the editor.
+          -- Same stacked 50% bottom picker as the global layout.
           layout = {
-            -- Top-down list (reverse = false) so the tree connectors (├╴ / └╴)
-            -- match the on-screen order. The search bar is the first row (top).
             reverse = false,
+            preview = "main",
             layout = {
-              box = "vertical",
               backdrop = false,
-              position = "float",
-              width = 0,
-              -- 50% of the screen, anchored to the bottom half.
-              height = function()
-                return math.floor(vim.o.lines / 2)
-              end,
-              row = function()
-                return vim.o.lines - math.floor(vim.o.lines / 2)
-              end,
-              col = 0,
+              height = 0.5,
+              position = "bottom",
               border = "none",
-              -- Search bar: full width, on its own row at the top.
+              box = "vertical",
               { win = "input", height = 1, border = "none" },
-              {
-                box = "horizontal",
-                {
-                  win = "list",
-                  border = "none",
-                  wo = {
-                    number = false,
-                    signcolumn = "no",
-                    statuscolumn = "%!v:lua.require('config.statuscolumn').render()",
-                  },
-                },
-                { win = "preview", title = "{preview}", width = 0.5, border = "left" },
-              },
+              { win = "list", border = "none" },
+              { win = "preview", title = "{preview}", height = 0.4, border = "top" },
             },
           },
           -- Git info per entry.  Snacks gets this from `git status --porcelain`

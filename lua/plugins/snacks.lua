@@ -141,26 +141,8 @@ return {
       sources = {
         -- Explorer-specific overrides (win over the global picker layout below).
         explorer = {
-          -- FULL-WINDOW tree instead of the global bottom-half split: in snacks'
-          -- layout engine width/height 0 means "full size".
-          layout = {
-            preview = false,
-            layout = {
-              backdrop = false,
-              width = 0,
-              height = 0,
-              border = "none",
-              box = "vertical",
-              {
-                win = "input",
-                height = 1,
-                border = "bottom",
-                title = "{title} {live} {flags}",
-                title_pos = "center",
-              },
-              { win = "list", border = "none" },
-            },
-          },
+          -- No layout override: the explorer uses the global 50% split layout
+          -- like every other snacks picker.
           -- Git info per entry.  Snacks gets this from `git status --porcelain`
           -- (the same data gitsigns uses): a status icon is drawn right-aligned
           -- per file, aggregated onto closed directories, and the filename is

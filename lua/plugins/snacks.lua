@@ -154,8 +154,8 @@ return {
         },
       },
       layout = {
-        -- Stacked 50% picker at the bottom of the screen: search bar on top, then
-        -- the list, then the preview. Content flows top to bottom.
+        -- Stacked 50% picker at the bottom of the screen: list, preview, then the
+        -- search bar at the bottom. Content flows top to bottom.
         reverse = false,
         preview = "main",
         layout = {
@@ -193,8 +193,6 @@ return {
         explorer = {
           -- One-line prompt: icon + picker label, then the typed search text.
           prompt = picker_prompt("explorer"),
-          -- Same vertical split as the global picker: list + search bar on the
-          -- left, preview on the right, filling the editor.
           -- Same stacked 50% bottom picker as the global layout.
           layout = {
             reverse = false,

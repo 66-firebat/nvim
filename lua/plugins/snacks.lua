@@ -50,32 +50,7 @@ return {
       end,
     },
     dashboard = { enabled = true},
-    explorer = {
-      layout = {
-        preview = "main",
-        layout = {
-          backdrop = false,
-          height = 0.5,
-          position = "bottom",
-          border = "none",
-          box = "vertical",
-          {
-            win = "input",
-            height = 1,
-            border = true,
-            title = "{title} {live} {flags}",
-            title_pos = "center",
-          },
-          { win = "list", border = "none" },
-          { win = "preview", title = "{preview}", height = 0.4, border = "top" },
-        },
-      },
-      prompt = " THIS : ",
-      enabled = true,
-      sources = {
-        files = { hidden = true },
-      },
-    },
+    explorer = { enabled = true },
     indent = { enabled = false },
     input = { enabled = true },
     -- Default Snacks.toggle glyphs (shown by which-key if a toggle is ever
@@ -164,6 +139,37 @@ return {
       prompt = "  : ",
       enabled = true,
       sources = {
+        -- Explorer-specific overrides (win over the global picker layout below).
+        explorer = {
+          -- FULL-WINDOW tree instead of the global bottom-half split: in snacks'
+          -- layout engine width/height 0 means "full size".
+          layout = {
+            preview = false,
+            layout = {
+              backdrop = false,
+              width = 0,
+              height = 0,
+              border = "none",
+              box = "vertical",
+              {
+                win = "input",
+                height = 1,
+                border = "bottom",
+                title = "{title} {live} {flags}",
+                title_pos = "center",
+              },
+              { win = "list", border = "none" },
+            },
+          },
+          -- Git info per entry.  Snacks gets this from `git status --porcelain`
+          -- (the same data gitsigns uses): a status icon is drawn right-aligned
+          -- per file, aggregated onto closed directories, and the filename is
+          -- tinted by status so it's clearly visible.
+          git_status = true,
+          git_status_open = true,
+          git_untracked = true,
+          formatters = { file = { git_status_hl = true } },
+        },
         files = { hidden = false },
         command_history = {
           confirm = function(picker, item)

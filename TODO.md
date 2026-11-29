@@ -311,3 +311,11 @@ Native Neovim jump motions (`G`, `gg`, `%`, `/`, `n`, `H`/`M`/`L`, marks, LSP
 jumps, etc.) are deliberately **not** captured — the custom ring is the single
 source of truth. Capturing them would require diffing `vim.fn.getjumplist()`
 into the custom ring.
+
+## 5. Consolidate keybinds into `keymaps.lua`
+
+Move the remaining keybinds defined in external files into `lua/config/keymaps.lua`
+so all keymaps live in one place. The `<leader>g` git binds have already moved.
+Still to move: `<leader>t` toggles (`lua/config/toggles.lua`), the `<leader>G`
+gitsigns/fugitive binds (`lua/plugins/git.lua`), and any `keys = { ... }` entries
+in other plugin specs (e.g. `lua/plugins/extra.lua`, `lua/plugins/snacks.lua`).

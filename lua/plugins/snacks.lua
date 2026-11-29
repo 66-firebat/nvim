@@ -172,7 +172,7 @@ return {
           col = 0,
           border = "none",
           box = "vertical",
-            { win = "preview", title = "{preview}", height = 0.5, border = { "", "-", "", "", "", "", "", "" } },
+            { win = "preview", height = 0.5, border = { "", "-", "", "", "", "", "", "" } },
             {
               win = "list",
               border = { "", "-", "", "", "", "", "", "" },
@@ -207,7 +207,7 @@ return {
               col = 0,
               border = "none",
               box = "vertical",
-                { win = "preview", title = "{preview}", height = 0.5, border = { "", "-", "", "", "", "", "", "" } },
+                { win = "preview", height = 0.5, border = { "", "-", "", "", "", "", "", "" } },
                 {
                   win = "list",
                   border = { "", "-", "", "", "", "", "", "" },

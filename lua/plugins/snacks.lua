@@ -128,7 +128,7 @@ return {
           position = "bottom",
           border = "none",
           box = "vertical",
-          { win = "list", border = "none" },
+          { win = "list", border = "top" },
           {
             win = "input",
             height = 1,

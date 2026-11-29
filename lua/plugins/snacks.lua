@@ -157,7 +157,9 @@ return {
         -- Stacked 50% picker at the bottom of the screen: list, preview, then the
         -- search bar at the bottom. Content flows top to bottom.
         reverse = false,
-        preview = "main",
+        -- Preview is a real layout child (not preview = "main"), so it is clipped
+        -- to the picker's bottom half instead of the full main window.
+        preview = true,
         layout = {
           backdrop = false,
           -- Bottom half, extended to the last editor row so it covers the
@@ -182,7 +184,7 @@ return {
               statuscolumn = "%!v:lua.require('config.statuscolumn').render()",
             },
           },
-          { win = "preview", title = "{preview}", height = 0.4, border = { "", "-", "", "", "", "", "", "" } },
+          { win = "preview", title = "{preview}", border = { "", "-", "", "", "", "", "", "" } },
           { win = "input", height = 1, border = { "", "-", "", "", "", "", "", "" } },
         },
       },
@@ -196,7 +198,7 @@ return {
           -- Same stacked 50% bottom picker as the global layout.
           layout = {
             reverse = false,
-            preview = "main",
+            preview = true,
             layout = {
               backdrop = false,
               relative = "editor",
@@ -219,7 +221,7 @@ return {
                   statuscolumn = "%!v:lua.require('config.statuscolumn').render()",
                 },
               },
-              { win = "preview", title = "{preview}", height = 0.4, border = { "", "-", "", "", "", "", "", "" } },
+              { win = "preview", title = "{preview}", border = { "", "-", "", "", "", "", "", "" } },
               { win = "input", height = 1, border = { "", "-", "", "", "", "", "", "" } },
             },
           },

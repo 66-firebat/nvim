@@ -25,7 +25,7 @@ local function is_math_buffer(buf)
 end
 
 -- Every snacks picker/explorer source gets a one-line search bar prompt:
--- "󰪟  <source>  " (icon + picker name, then the typed text).  Existing
+-- " 󰠠  <source>  " (icon + picker name, then the typed text).  Existing
 -- per-source entries in `sources` are kept; missing ones get the generic prompt.
 local PICKER_SOURCES = {
   "autocmds", "buffers", "explorer", "cliphist", "colorschemes",
@@ -48,7 +48,7 @@ local function with_prompts(sources)
   for _, name in ipairs(PICKER_SOURCES) do
     sources[name] = sources[name] or {}
     if sources[name].prompt == nil then
-      sources[name].prompt = "󰪟  " .. name .. "  "
+      sources[name].prompt = " 󰠠  " .. name .. "  "
     end
   end
   return sources
@@ -185,7 +185,7 @@ return {
         -- Explorer-specific overrides (win over the global picker layout below).
         explorer = {
           -- One-line prompt: icon + picker label, then the typed search text.
-          prompt = "󰪟  explorer  ",
+          prompt = " 󰠠  explorer  ",
           -- Same vertical split as the global picker: list + search bar on the
           -- left, preview on the right, filling the editor.
           layout = {

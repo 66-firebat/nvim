@@ -15,6 +15,10 @@ vim.api.nvim_set_hl(0, 'Visual', { fg = '#1bfd9c', bg = 'none' })
 vim.api.nvim_set_hl(0, 'SnacksPicker', { bg = 'none', fg = 'none' })
 -- Changes the color of the Snacks picker prompt (search field)
 vim.api.nvim_set_hl(0, 'SnacksPickerPrompt', { fg = '#ff4400', bg = 'none' })
+-- Search-bar prompt caps (powerline ends): orange glyph on the dark background.
+-- The label/icon inside uses the inverted prompt colours (dark on orange).
+vim.api.nvim_set_hl(0, 'PickerPrompt', { fg = '#2b2b2b', bg = '#ff4400', bold = true })
+vim.api.nvim_set_hl(0, 'PickerPromptCap', { fg = '#ff4400', bg = '#2b2b2b' })
 -- Changes the color of the Snacks input border
 vim.api.nvim_set_hl(0, 'SnacksPickerInputBorder', { fg = '#ff4400', bg = 'none' })
 -- Changes the color of the Snacks picker title

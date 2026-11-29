@@ -231,6 +231,12 @@ vim.keymap.set("t", "<Esc>", exit_terminal_mode, { desc = "Exit terminal mode" }
 vim.keymap.set("n", "<C-l>", [[<Cmd>bnext<CR>]], opts)
 vim.keymap.set("n", "<C-h>", [[<Cmd>bprevious<CR>]], opts)
 
+-- Insert mode: <C-h>/<C-l> move the cursor left/right.  The native meanings are
+-- <C-h> = backspace (delete) and <C-l> = insert a literal ^L (form-feed), so
+-- neither moves the cursor; override both.  (<BS> still deletes.)
+vim.keymap.set("i", "<C-h>", "<Left>", { desc = "Move cursor left (insert)" })
+vim.keymap.set("i", "<C-l>", "<Right>", { desc = "Move cursor right (insert)" })
+
 -- Opens a vsplit terminal (current buffer left, terminal right).
 map({ "n", "t" }, "<M-T>", M.terminal_vsplit, { desc = "Terminal in vsplit (right)" })
 

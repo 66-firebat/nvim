@@ -641,10 +641,16 @@ function M.search_ripgrep_jump()
 end
 
 --- Operator-pending flash motion (nvim analog of Emacs `df`/`yf`/`cf`).
---- Bind on `f` in operator-pending mode; flash jumps to the chosen target and
---- the pending operator applies to it (e.g. `dfx` deletes to the x-flash hit).
+--- Bound to `f` in operator-pending mode.  Uses the DEFAULT flash search (not
+--- `mode = "char"`), so you can type ANY character or set of characters and
+--- pick a label anywhere on screen — search wraps, so the backdrop covers the
+--- whole window and every match is reachable, not just those from the cursor
+--- forward.  (`mode = "char"` was single-character only and forced
+--- `search.wrap = false`.)
+--- `jump.pos = "end"` makes the pending operator cover the WHOLE matched set;
+--- for a single-character target this is identical to the old f-like behaviour.
 function M.flash_motion()
-  require("flash").jump({ mode = "char" })
+  require("flash").jump({ jump = { pos = "end" } })
 end
 
 -- =============================================================================

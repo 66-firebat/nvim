@@ -242,6 +242,39 @@ return {
             end
           end,
         },
+        -- The built-in `lines` source uses the ivy preset (bottom-anchored, its
+        -- own layout).  Clear that preset and use the same stacked 50% picker as
+        -- the rest, so `s` matches the other pickers.
+        lines = {
+          layout = {
+            preset = false,
+            reverse = false,
+            preview = true,
+            layout = {
+              backdrop = false,
+              relative = "editor",
+              width = 0,
+              height = function()
+                return vim.o.lines - 1
+              end,
+              row = 1,
+              col = 0,
+              border = "none",
+              box = "vertical",
+                { win = "preview", height = 0.5, border = { "", "-", "", "", "", "", "", "" } },
+                {
+                  win = "list",
+                  border = { "", "-", "", "", "", "", "", "" },
+                  wo = {
+                    number = false,
+                    signcolumn = "no",
+                    statuscolumn = "%!v:lua.require('config.statuscolumn').render()",
+                  },
+                },
+                { win = "input", height = 1, border = { "", "-", "", "", "", "", "", "" } },
+            },
+          },
+        },
         git_log = {
           -- Custom preview: show a compact `git diff --stat`-style summary
           -- instead of the full patch (which is too tall/wide for the small

@@ -228,6 +228,8 @@ return {
           git_status_open = true,
           git_untracked = true,
           formatters = { file = { git_status_hl = true } },
+          -- Close the explorer when a file is opened (directories still toggle in place).
+          jump = { close = true },
         },
         files = { hidden = false },
         command_history = {

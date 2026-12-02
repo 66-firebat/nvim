@@ -108,26 +108,38 @@ local EMACS_MODES = { "n", "v", "x", "s", "o", "i", "c", "t" }
 
 ### Table 1 — Emacs ↔ Neovim movement
 
+> [!IMPORTANT]
+> **Insert-safe motion targets.** Because every bind is active in INSERT mode
+> too (EMACS_MODES), a motion rhs must NOT be a bare normal-mode key (`j`, `w`,
+> `gg`, ...) — in insert mode that would type a literal character. Instead:
+> - single-line moves use real keys: `<Right>`/`<Left>`/`<Up>`/`<Down>`/
+>   `<Home>`/`<End>`;
+> - anything else uses `<Cmd>normal! <motion><CR>` (runs the motion without
+>   leaving insert or inserting text).
+> Verified: in insert mode `M-f` (`<Cmd>normal! w<CR>`) moves the cursor and
+> inserts nothing; `C-e` (`<End>`) moves to line end. The count-aware
+> `M-<digit>` wrappers (later phase) build on this same pattern.
+
 | emacs-keybind | action | desc | nvim-keybind |
 | :--- | :--- | :--- | :--- |
 | `C-f` | forward one character | `emacs-native` | `map(EMACS_MODES, "<C-f>", "<Right>", { desc = "emacs-native" })` |
 | `C-b` | backward one character | `emacs-native` | `map(EMACS_MODES, "<C-b>", "<Left>", { desc = "emacs-native" })` |
-| `C-n` | next line | `emacs-native` | `map(EMACS_MODES, "<C-n>", "j", { desc = "emacs-native" })` |
-| `C-p` | previous line | `emacs-native` | `map(EMACS_MODES, "<C-p>", "k", { desc = "emacs-native" })` |
-| `C-a` | beginning of line | `emacs-native` | `map(EMACS_MODES, "<C-a>", "^", { desc = "emacs-native" })` |
-| `C-e` | end of line | `emacs-native` | `map(EMACS_MODES, "<C-e>", "g_", { desc = "emacs-native" })` |
-| `M-<` | beginning of buffer | `emacs-native` | `map(EMACS_MODES, "<M-<>", "gg", { desc = "emacs-native" })` |
-| `M->` | end of buffer | `emacs-native` | `map(EMACS_MODES, "<M->>", "G", { desc = "emacs-native" })` |
-| `C-Home` | beginning of buffer (GUI) | `emacs-native` | `map(EMACS_MODES, "<C-Home>", "gg", { desc = "emacs-native" })` |
-| `C-End` | end of buffer (GUI) | `emacs-native` | `map(EMACS_MODES, "<C-End>", "G", { desc = "emacs-native" })` |
+| `C-n` | next line | `emacs-native` | `map(EMACS_MODES, "<C-n>", "<Down>", { desc = "emacs-native" })` |
+| `C-p` | previous line | `emacs-native` | `map(EMACS_MODES, "<C-p>", "<Up>", { desc = "emacs-native" })` |
+| `C-a` | beginning of line | `emacs-native` | `map(EMACS_MODES, "<C-a>", "<Home>", { desc = "emacs-native" })` |
+| `C-e` | end of line | `emacs-native` | `map(EMACS_MODES, "<C-e>", "<End>", { desc = "emacs-native" })` |
+| `M-<` | beginning of buffer | `emacs-native` | `map(EMACS_MODES, "<M-<>", "<Cmd>normal! gg<CR>", { desc = "emacs-native" })` |
+| `M->` | end of buffer | `emacs-native` | `map(EMACS_MODES, "<M->>", "<Cmd>normal! G<CR>", { desc = "emacs-native" })` |
+| `C-Home` | beginning of buffer (GUI) | `emacs-native` | `map(EMACS_MODES, "<C-Home>", "<Cmd>normal! gg<CR>", { desc = "emacs-native" })` |
+| `C-End` | end of buffer (GUI) | `emacs-native` | `map(EMACS_MODES, "<C-End>", "<Cmd>normal! G<CR>", { desc = "emacs-native" })` |
 | `M-g M-g` | go to line number | `emacs-native` | `map(EMACS_MODES, "<M-g><M-g>", M.goto_line, { desc = "emacs-native" })` |
 | `M-g Tab` | go to column | `emacs-native` | `map(EMACS_MODES, "<M-g><Tab>", M.goto_column, { desc = "emacs-native" })` |
-| `M-f` | forward one word | `emacs-native` | `map(EMACS_MODES, "<M-f>", "w", { desc = "emacs-native" })` |
-| `M-b` | backward one word | `emacs-native` | `map(EMACS_MODES, "<M-b>", "b", { desc = "emacs-native" })` |
-| `M-}` | forward one paragraph | `emacs-native` | `map(EMACS_MODES, "<M-}>", "}", { desc = "emacs-native" })` |
-| `M-{` | backward one paragraph | `emacs-native` | `map(EMACS_MODES, "<M-{>", "{", { desc = "emacs-native" })` |
-| `M-e` | forward one sentence | `emacs-native` | `map(EMACS_MODES, "<M-e>", "g)", { desc = "emacs-native" })` |
-| `M-a` | backward one sentence | `emacs-native` | `map(EMACS_MODES, "<M-a>", "g(", { desc = "emacs-native" })` |
+| `M-f` | forward one word | `emacs-native` | `map(EMACS_MODES, "<M-f>", "<Cmd>normal! w<CR>", { desc = "emacs-native" })` |
+| `M-b` | backward one word | `emacs-native` | `map(EMACS_MODES, "<M-b>", "<Cmd>normal! b<CR>", { desc = "emacs-native" })` |
+| `M-}` | forward one paragraph | `emacs-native` | `map(EMACS_MODES, "<M-}>", "<Cmd>normal! }<CR>", { desc = "emacs-native" })` |
+| `M-{` | backward one paragraph | `emacs-native` | `map(EMACS_MODES, "<M-{>", "<Cmd>normal! {<CR>", { desc = "emacs-native" })` |
+| `M-e` | forward one sentence | `emacs-native` | `map(EMACS_MODES, "<M-e>", "<Cmd>normal! g)<CR>", { desc = "emacs-native" })` |
+| `M-a` | backward one sentence | `emacs-native` | `map(EMACS_MODES, "<M-a>", "<Cmd>normal! g(<CR>", { desc = "emacs-native" })` |
 | `C-v` | scroll window up (page down) | `emacs-native` | `map(EMACS_MODES, "<C-v>", "<C-d>", { desc = "emacs-native" })` |
 | `M-v` | scroll window down (page up) | `emacs-native` | `map(EMACS_MODES, "<M-v>", "<C-u>", { desc = "emacs-native" })` |
 | `C-l` | recenter top/bottom (cycle) | `emacs-native` | `map(EMACS_MODES, "<C-l>", M.recenter_top_bottom, { desc = "emacs-native" })` |

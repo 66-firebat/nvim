@@ -69,10 +69,12 @@ map("n", "g#", "g#zz", opts)
 map("n", "X", ":keeppatterns substitute/\\s*\\%#\\s*/\\r/e <bar> normal! ==^<cr>", { silent = true })
 
 -- Select all
-map("n", "<C-a>", "ggVG", opts)
+-- NOTE (emacsification): <C-a> is now Emacs beginning-of-line; select-all
+-- moved to C-x h (mark-whole-buffer). Old binding removed.
 
 -- write file in current directory
-map("n", "<C-n>", ":w %:h/", opts)
+-- NOTE (emacsification): <C-n> is now Emacs next-line; the write-cwd helper is
+-- still available as M.write_cwd (bind it elsewhere if wanted). Old removed.
 
 -- Get highlighted line numbers in visual mode
 map("v", "<leader>ln", ':lua require("config.utils").get_highlighted_line_numbers()<CR>', opts)
@@ -100,7 +102,8 @@ map("n", "<leader>rr", "<Plug>SlimeMotionSend}}", {
 -- otherwise it opens oil rooted at the focused file's directory.
 -- (broot toggle kept commented for reference)
 -- map({ "n", "t" }, "<M-e>", M.broot_toggle, { desc = "Toggle broot at file dir" })
-map({ "n", "t" }, "<M-e>", M.oil_toggle, { desc = "Toggle oil at file dir" })
+-- NOTE (emacsification): <M-e> oil toggle REMOVED; M-e is now Emacs
+-- forward-sentence.
 
 -- Zoxide directory travel (Emacs M-z / my/zoxide-travel-dispatch).
 -- NORMAL mode only: the picker needs a normal-mode context, and in a terminal
@@ -171,82 +174,32 @@ vim.keymap.set("n", '"', function()
 end, { desc = "Jump to mark line start" })
 
 -- Pipes zoxide output to an oil buffer
-vim.keymap.set("n", "<M-f>", function()
-  local tmp = vim.fn.tempname()
-  local term = Snacks.terminal.open("zoxide query -l | fzf > " .. tmp, {
-    win = {
-      height = 0.6,
-      width = 0.8,
-      style = "terminal",
-      border = "single",
-    },
-  })
+-- NOTE (emacsification): <M-f> is now Emacs forward-word (Table 1). The old
+-- zoxide->oil pipe was removed from M-f; M-z (zoxide_travel) still covers it.
 
-  vim.api.nvim_buf_attach(term.buf, false, {
-    on_detach = function()
-      vim.schedule(function()
-        local ok, lines = pcall(vim.fn.readfile, tmp)
-        if ok and lines[1] then
-          local path = vim.trim(lines[1])
-          if path ~= "" then
-            require("oil").open(path)
-          end
-        end
-        vim.fn.delete(tmp)
-      end)
-    end,
-  })
-end)
-
--- Exit terminal mode and go to the next buffer
--- Terminal mode: <C-h>/<C-l> send a real Left/Right arrow to the shell, the
--- terminal equivalent of moving the cursor in insert mode.  ESC [ D = Left,
--- ESC [ C = Right (the standard arrow-key sequences the shell reads).
+-- NOTE (emacsification): terminal <C-l> below stays (terminal-local cursor
+-- right); the NORMAL/INSERT C-l binds further down were removed so C-l is
+-- Emacs recenter everywhere.
 vim.keymap.set("t", "<C-h>", function()
   vim.api.nvim_chan_send(vim.bo.channel, "\27[D")
 end, { desc = "Terminal cursor left" })
 vim.keymap.set("t", "<C-l>", function()
   vim.api.nvim_chan_send(vim.bo.channel, "\27[C")
 end, { desc = "Terminal cursor right" })
--- Leave terminal mode AND restore the normal cursor appearance.
--- nvim reports both terminal-job mode and terminal-NORMAL mode as "nt", so
--- config/cursor.lua cannot tell them apart on its own; doing it here, in the
--- very mapping that performs the transition, makes the colour revert reliably.
-local function exit_terminal_mode()
-  vim.cmd("stopinsert")
-  pcall(function()
-    local cursor = require("config.cursor")
-    -- Tell the ModeChanged handler to stand down for this transition, otherwise
-    -- it re-applies the INSERT colour (mode is still reported as "nt") and
-    -- undoes the normal colour set just below.
-    if cursor.suppress_next then
-      cursor.suppress_next()
-    end
-    cursor.apply("n")
-  end)
-end
-
-vim.keymap.set("t", "<C-;>", exit_terminal_mode, { desc = "Exit terminal mode" })
--- ESC in terminal mode -> leave terminal mode (go to normal mode).
--- NOTE: this captures ESC for ALL terminal buffers, so programs that use ESC
--- (vim/less/htop/broot inside the terminal) won't receive it.  Use <C-;> if
--- you prefer to keep ESC for the program.
-vim.keymap.set("t", "<Esc>", exit_terminal_mode, { desc = "Exit terminal mode" })
+-- NOTE (emacsification): all terminal-exit maps (t-mode <C-;> and <Esc> ->
+-- exit_terminal_mode) and the normal/insert <C-h>/<C-l> buffer-nav/cursor
+-- binds are REMOVED so C-; = statuscolumn jump and C-l = recenter everywhere.
+-- exit_terminal_mode is deleted; terminal buffers leave via native <C-\><C-n>.
+-- (Known caveat: normal-mode cursor colour is not restored on that path.)
 
 -- Forward ESC to the terminal's job when in a terminal buffer's NORMAL mode
 -- (the counterpart to the ESC-in-terminal-mode map above).  Installed once per
 -- terminal via TermOpen by config/terminal_autocmds.lua; buffer-local so it
 -- only fires in terminal buffers and never touches regular file buffers.
 
--- Navigate buffers without centering the cursor
-vim.keymap.set("n", "<C-l>", [[<Cmd>bnext<CR>]], opts)
-vim.keymap.set("n", "<C-h>", [[<Cmd>bprevious<CR>]], opts)
-
--- Insert mode: <C-h>/<C-l> move the cursor left/right.  The native meanings are
--- <C-h> = backspace (delete) and <C-l> = insert a literal ^L (form-feed), so
--- neither moves the cursor; override both.  (<BS> still deletes.)
-vim.keymap.set("i", "<C-h>", "<Left>", { desc = "Move cursor left (insert)" })
-vim.keymap.set("i", "<C-l>", "<Right>", { desc = "Move cursor right (insert)" })
+-- NOTE (emacsification): normal <C-l> = bnext and insert <C-h>/<C-l> cursor
+-- moves were REMOVED; C-l is Emacs recenter everywhere. Buffer nav is on
+-- C-x <right>/C-x b (Table 1b); insert cursor moves use arrow keys / C-f/C-b.
 
 -- Opens a vsplit terminal (current buffer left, terminal right).
 map({ "n", "t" }, "<M-T>", M.terminal_vsplit, { desc = "Terminal in vsplit (right)" })
@@ -254,9 +207,8 @@ map({ "n", "t" }, "<M-T>", M.terminal_vsplit, { desc = "Terminal in vsplit (righ
 -- Opens a terminal (Emacs M-t).
 map({ "n", "t" }, "<M-t>", M.spawn_terminal, { desc = "Terminal" })
 
--- Smart other window (Emacs M-w): split right showing the alternate buffer if
--- there is only one window, otherwise focus the other window.
-map({ "n", "t" }, "<M-w>", M.smart_other_window, { desc = "Other window" })
+-- NOTE (emacsification): <M-w> smart-other-window moved to C-x o (Table 1b);
+-- M-w is now Emacs kill-ring-save (copy region). Old binding removed.
 
 -- Smart close window (Emacs M-W): close the current window; no-op if it is the
 -- last window in the tab.
@@ -290,8 +242,8 @@ map({ "n", "t" }, "<M-k>", function()
   end
 end, { desc = "Kill current buffer" })
 
--- Switch to alternate buffer
-vim.keymap.set({ "n", "t", "i" }, "<C-b>", [[<Cmd>b#<CR>]], { desc = "Switch to alternate buffer" })
+-- NOTE (emacsification): <C-b> alternate-buffer REMOVED; C-b is Emacs
+-- backward-char. Alternate-buffer is available via C-x b (previous buffer).
 
 -- Snacks picker spell checker
 vim.keymap.set("n", "z=", function()
@@ -348,3 +300,112 @@ vim.keymap.set("n", "<leader>gd", function() Snacks.picker.git_diff() end, { des
 vim.keymap.set("n", "<leader>gf", function() Snacks.picker.git_log_file() end, { desc = "Git Log File" })
 vim.keymap.set({ "n", "v" }, "<leader>gB", function() Snacks.gitbrowse() end, { desc = "Git Browse" })
 vim.keymap.set("n", "<leader>gg", function() Snacks.lazygit() end, { desc = "Lazygit" })
+
+-- =============================================================================
+--  EMACSIFICATION LAYER — Emacs keybindings (see emacsification.md)
+--
+--  Modeless: every bind is enabled across ALL modes via EMACS_MODES. Neovim is
+--  started in insert mode (init.lua), bare keys self-insert, and these chords
+--  drive movement / marks / kill-ring / registers. `desc` is "emacs-native"
+--  (a standard Emacs chord) or "custom" (a bespoke helper).
+--
+--  NOTE: motions currently map to native vim motions (plain strings). The
+--  count-aware M-<digit> wrappers land in a later phase (see directive).
+-- =============================================================================
+
+-- All modes the Emacs layer covers. ("l"/lang-arg is not a valid keymap mode.)
+local EMACS_MODES = { "n", "v", "x", "s", "o", "i", "c", "t" }
+
+local MA = require("config.mark_actions")
+local BM = require("config.bookmarks")
+
+-- -----------------------------------------------------------------------------
+--  Table 1 — movement
+-- -----------------------------------------------------------------------------
+map(EMACS_MODES, "<C-f>", "<Right>", { desc = "emacs-native" })
+map(EMACS_MODES, "<C-b>", "<Left>", { desc = "emacs-native" })
+map(EMACS_MODES, "<C-n>", "<Down>", { desc = "emacs-native" })
+map(EMACS_MODES, "<C-p>", "<Up>", { desc = "emacs-native" })
+map(EMACS_MODES, "<C-a>", "<Home>", { desc = "emacs-native" })
+map(EMACS_MODES, "<C-e>", "<End>", { desc = "emacs-native" })
+map(EMACS_MODES, "<M-<>", "<Cmd>normal! gg<CR>", { desc = "emacs-native" })
+map(EMACS_MODES, "<M->>", "<Cmd>normal! G<CR>", { desc = "emacs-native" })
+map(EMACS_MODES, "<C-Home>", "<Cmd>normal! gg<CR>", { desc = "emacs-native" })
+map(EMACS_MODES, "<C-End>", "<Cmd>normal! G<CR>", { desc = "emacs-native" })
+map(EMACS_MODES, "<M-f>", "<Cmd>normal! w<CR>", { desc = "emacs-native" })
+map(EMACS_MODES, "<M-b>", "<Cmd>normal! b<CR>", { desc = "emacs-native" })
+map(EMACS_MODES, "<M-}>", "<Cmd>normal! }<CR>", { desc = "emacs-native" })
+map(EMACS_MODES, "<M-{>", "<Cmd>normal! {<CR>", { desc = "emacs-native" })
+map(EMACS_MODES, "<M-e>", "<Cmd>normal! g)<CR>", { desc = "emacs-native" })
+map(EMACS_MODES, "<M-a>", "<Cmd>normal! g(<CR>", { desc = "emacs-native" })
+map(EMACS_MODES, "<C-v>", "<C-d>", { desc = "emacs-native" })
+map(EMACS_MODES, "<M-v>", "<C-u>", { desc = "emacs-native" })
+-- goto line / column (custom helpers prompt for input)
+map(EMACS_MODES, "<M-g><M-g>", M.goto_line, { desc = "emacs-native" })
+map(EMACS_MODES, "<M-g><Tab>", M.goto_column, { desc = "emacs-native" })
+-- recenter top/bottom cycle (custom)
+map(EMACS_MODES, "<C-l>", M.recenter_top_bottom, { desc = "emacs-native" })
+-- disabled / custom
+map(EMACS_MODES, "<C-M-l>", M.disable_keybind, { desc = "custom" })
+map(EMACS_MODES, "<C-r>", M.disable_keybind, { desc = "custom" })
+map(EMACS_MODES, "<C-s>", function() require("flash").jump() end, { desc = "emacs-native" })
+map(EMACS_MODES, "<C-M-s>", M.search_line_jump, { desc = "custom" })
+map(EMACS_MODES, "<M-i>", function() require("config.mru").pick_buffers() end, { desc = "custom" })
+map(EMACS_MODES, "<C-;>", function() require("config.statuscolumn").jump() end, { desc = "custom" })
+
+-- -----------------------------------------------------------------------------
+--  Table 1b — C-x prefix
+-- -----------------------------------------------------------------------------
+map(EMACS_MODES, "<C-x>b", M.switch_to_prev_buffer, { desc = "emacs-native", silent = true })
+map(EMACS_MODES, "<C-x>o", M.smart_other_window, { desc = "emacs-native", silent = true })
+map(EMACS_MODES, "<C-x><C-b>", function() require("config.mru").pick_buffers() end, { desc = "emacs-native", silent = true })
+map(EMACS_MODES, "<C-x><C-w>", M.write_cwd, { desc = "emacs-native", silent = true })
+map(EMACS_MODES, "<C-x>h", M.mark_whole_buffer, { desc = "emacs-native", silent = true })
+map(EMACS_MODES, "<C-x><right>", M.next_buffer, { desc = "emacs-native", silent = true })
+map(EMACS_MODES, "<C-x><Space>", M.visual_block_mode, { desc = "emacs-native", silent = true })
+
+-- -----------------------------------------------------------------------------
+--  Table 1c — mark & kill-ring
+-- -----------------------------------------------------------------------------
+map(EMACS_MODES, "<C-SPC>", MA.set_mark, { desc = "emacs-native" })
+map(EMACS_MODES, "<C-SPC><C-SPC>", MA.set_deactivated_mark, { desc = "emacs-native" })
+map(EMACS_MODES, "<C-g>", MA.deactivate_mark, { desc = "emacs-native" })
+map(EMACS_MODES, "<C-x><C-x>", MA.exchange_point_and_mark, { desc = "emacs-native" })
+map(EMACS_MODES, "<C-w>", MA.kill_region, { desc = "emacs-native" })
+map(EMACS_MODES, "<M-w>", MA.kill_ring_save, { desc = "emacs-native" })
+map(EMACS_MODES, "<C-y>", MA.yank, { desc = "emacs-native" })
+map(EMACS_MODES, "<M-@>", M.disable_keybind, { desc = "custom" })
+map(EMACS_MODES, "<C-M-@>", M.disable_keybind, { desc = "custom" })
+map(EMACS_MODES, "<M-h>", M.disable_keybind, { desc = "custom" })
+map(EMACS_MODES, "<C-M-h>", M.disable_keybind, { desc = "custom" })
+map(EMACS_MODES, "<C-u><C-SPC>", MA.jump_to_previous_mark, { desc = "emacs-native" })
+map(EMACS_MODES, "<C-x><C-SPC>", MA.jump_to_previous_global_mark, { desc = "emacs-native" })
+
+-- -----------------------------------------------------------------------------
+--  Table 1d — registers & bookmarks (C-x r prefix)
+-- -----------------------------------------------------------------------------
+map(EMACS_MODES, "<C-x>r<Space>", function() require("config.statuscolumn").set_mark() end, { desc = "custom" })
+map(EMACS_MODES, "<C-x>rj", function() MA.jump_to_mark("`") end, { desc = "custom" })
+map(EMACS_MODES, "<C-x>rm", BM.set, { desc = "emacs-native" })
+map(EMACS_MODES, "<C-x>rb", BM.jump, { desc = "emacs-native" })
+map(EMACS_MODES, "<C-x>rl", BM.list, { desc = "emacs-native" })
+
+-- -----------------------------------------------------------------------------
+--  Vim features rebuilt the Emacs way
+-- -----------------------------------------------------------------------------
+map(EMACS_MODES, "<C-d>", function()
+  vim.cmd("stopinsert")
+  vim.cmd("normal! x")
+  vim.cmd("startinsert")
+end, { desc = "emacs-native" })
+map(EMACS_MODES, "<M-x>", function() Snacks.picker.command_history() end, { desc = "emacs-native" })
+map(EMACS_MODES, "<C-/>", function()
+  vim.cmd("stopinsert")
+  vim.cmd("undo")
+  vim.cmd("startinsert")
+end, { desc = "emacs-native" })
+map(EMACS_MODES, "<C-?>", function()
+  vim.cmd("stopinsert")
+  vim.cmd("redo")
+  vim.cmd("startinsert")
+end, { desc = "emacs-native" })

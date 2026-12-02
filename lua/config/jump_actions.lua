@@ -1,5 +1,5 @@
 -- =============================================================================
---  jump_ring_actions.lua — global persisted jump history (port of
+--  jump_actions.lua — global persisted jump history (port of
 --  emacs/jumpring.el)
 --
 --  A SINGLE jump history shared by ALL windows and buffers (unlike Neovim's
@@ -13,7 +13,7 @@
 --  (newer).  The list is NEVER reordered by navigation, so back/forward are
 --  symmetric and lossless.
 --
---  Persistence: `persist = true` → `<stdpath("state")>/jump_ring_actions.json`.
+--  Persistence: `persist = true` → `<stdpath("state")>/jump_actions.json`.
 --
 --  API (unchanged from the old jumplist.lua so callers keep working):
 --      require("config.jump_actions").push()        -- record current pos
@@ -36,7 +36,7 @@ local SESSION_ID = tostring(vim.uv.hrtime()) .. ":" .. tostring(vim.fn.getpid())
 
 -- The ring. Rich schema so jumps survive across sessions (path-resolved).
 local RING = ring_definition.new({
-  name = "jump_ring_actions",
+  name = "jump_actions",
   schema = { "bufnr", "line", "col", "file", "win", "sid" },
   max_length = 66,
   persist = true,

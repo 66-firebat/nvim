@@ -113,7 +113,7 @@ return {
         backdrop = true,
       },
       -- Do NOT write to Neovim's native jumplist from flash.  C-o/C-i drive the
-      -- custom GLOBAL ring (config/jump_ring_actions.lua) which is our single source of
+      -- custom GLOBAL ring (config/jump_actions.lua) which is our single source of
       -- truth; flash doing `normal! m'` would feed an orphaned second ring.
       jump = { jumplist = false },
       modes = {

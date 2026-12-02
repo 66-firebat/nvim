@@ -11,7 +11,21 @@ different agent (nvim config vs. Hyprland config).
 
 ---
 
-## Directive 1 — Neovim movement (`lua/config/keymaps.lua` + `reusable_functions.lua` + `mark_actions.lua`)
+## Directive 1 — Neovim movement (`keymaps.lua` + `reusable_functions.lua` + `mark_actions.lua` + `mark_ring_actions.lua` + `jump_ring_actions.lua` + `ring_definition.lua`)
+
+> **Module map (implemented code):**
+> - `lua/config/keymaps.lua` — bindings only.
+> - `lua/config/reusable_functions.lua` — general key functions (`M.*`).
+> - `lua/config/mark_actions.lua` — mark/region/kill ACTIONS (`MA.*`): set-mark,
+>   cancel, exchange, kill-region, kill-ring-save, yank. Delegates ring storage
+>   to `mark_ring_actions`.
+> - `lua/config/mark_ring_actions.lua` — the mark RINGS (per-buffer local +
+>   global), built on `ring_definition`. Navigation for `C-u C-SPC` / `C-x C-SPC`.
+> - `lua/config/jump_ring_actions.lua` — the jump RING (`C-o`/`C-i`), built on
+>   `ring_definition`; persisted to disk.
+> - `lua/config/ring_definition.lua` — generic MRU **pointer-ring** framework
+>   (schema + optional JSON persistence). ONE navigation model (pointer); no
+>   rotate. Any future ring (recent files, etc.) instantiates this.
 
 > [!IMPORTANT]
 > **Scope:** implement Emacs-standard movement in the Neovim config, replacing
@@ -147,16 +161,19 @@ local EMACS_MODES = { "n", "v", "x", "s", "o", "i", "c", "t" }
 > - **The mark ring** is a per-buffer ring of past mark positions; *global mark*
 >   ring is across buffers.
 >
-> **Implementation home:** all marking/region/kill-ring logic lives in a new
-> module **`lua/config/mark_actions.lua`** (mark state, activate/deactivate,
-> region extraction, exchange, mark ring). Keybindings stay in `keymaps.lua`;
-> `mark_actions.lua` holds the functions, analogous to `reusable_functions.lua`.
-> In the table below, **`MA` = `require("config.mark_actions")`**.
+> **Implementation home:** the ACTIONS (set-mark / cancel / exchange /
+> kill-region / kill-ring-save / yank) live in **`lua/config/mark_actions.lua`**;
+> the mark RING STORAGE + NAVIGATION lives in **`lua/config/mark_ring_actions.lua`**
+> (built on `config.ring_definition`). Keybindings stay in `keymaps.lua`. In the
+> table below, **`MA` = `require("config.mark_actions")`**.
 >
-> **Mark ring (VERIFIED approach):** `mark_actions.lua` keeps a per-buffer mark
-> ring (`MARK_RING_MAX = 16`) and a global ring across buffers
-> (`GLOBAL_MARK_RING_MAX = 16`), mirroring Emacs `mark-ring` /
-> `global-mark-ring`. Setting a mark pushes the position; jumping pops it.
+> **Mark rings (VERIFIED approach):** `mark_ring_actions.lua` keeps a per-buffer
+> LOCAL mark ring (registry `{ [bufnr] = ring }`, `max = 16`) and a single GLOBAL
+> ring across buffers (`max = 16`), mirroring Emacs `mark-ring` /
+> `global-mark-ring`. BOTH are instances of the `ring_definition` pointer-ring
+> framework — one navigation model only (pointer, no rotate). `persist = false`
+> (in-memory) for both. `C-u C-SPC` walks the local ring; `C-x C-SPC` walks the
+> global ring (skipping the current buffer), consistent with Emacs.
 >
 > **Mark ≈ visual mode (VERIFIED):** setting the mark maps onto entering a
 > **visual selection** — once in visual mode, our `EMACS_MODES` chords remain

@@ -109,7 +109,7 @@ function M.jump_to_mark(mode)
     return
   end
   -- Record current position before the jump.
-  local ok, jump = pcall(require, "config.jumplist")
+  local ok, jump = pcall(require, "config.jump_actions")
   if ok and jump and jump.push then jump.push() end
   -- Perform the mark jump: ` for exact column, ' for line start.
   vim.cmd("normal! " .. mode .. ch)
@@ -537,7 +537,7 @@ function M.flash_jump_f()
   -- Capture the pre-jump ORIGIN now; commit it to the ring only on selection.
   -- NOTE: no `normal! m'` — the native jumplist is orphaned (C-o/C-i drive the
   -- custom global ring only); the custom ring is the single source of truth.
-  local ok, jump = pcall(require, "config.jumplist")
+  local ok, jump = pcall(require, "config.jump_actions")
   local origin = (ok and jump and jump.current_entry) and jump.current_entry() or nil
 
   require("flash").jump({
@@ -576,7 +576,7 @@ end
 --- Record the current position into the global jump ring (if available),
 --- so `C-o` returns here.  Falls back gracefully if jumplist module is absent.
 local function push_jump()
-  local ok, jump = pcall(require, "config.jumplist")
+  local ok, jump = pcall(require, "config.jump_actions")
   if ok and jump and jump.push then
     jump.push()
   end
@@ -612,7 +612,7 @@ function M.search_line_jump()
         seed_search(q)
         -- Record the destination line we jumped to (no-op if we cancelled and
         -- the cursor never moved).
-        local ok, jump = pcall(require, "config.jumplist")
+        local ok, jump = pcall(require, "config.jump_actions")
         if ok and jump and jump.arrive then
           jump.arrive()
         end
@@ -631,7 +631,7 @@ function M.search_ripgrep_jump()
       on_close = function(picker)
         local q = picker.input and picker.input.filter and picker.input.filter.search
         seed_search(q)
-        local ok, jump = pcall(require, "config.jumplist")
+        local ok, jump = pcall(require, "config.jump_actions")
         if ok and jump and jump.arrive then
           jump.arrive()
         end

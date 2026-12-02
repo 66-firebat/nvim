@@ -517,7 +517,7 @@ function M.jump()
   -- Record current position to the jumplist (so C-o returns here).
   -- (No `normal! m'`: the native jumplist is orphaned; the custom ring is the
   -- single source of truth.)
-  local ok, jump = pcall(require, "config.jumplist")
+  local ok, jump = pcall(require, "config.jump_actions")
   if ok and jump and jump.push then jump.push() end
 
   -- Invert: label -> lnum.

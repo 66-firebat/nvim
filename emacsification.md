@@ -11,11 +11,20 @@ different agent (nvim config vs. Hyprland config).
 
 ---
 
-## Directive 1 — Neovim movement (`lua/config/keymaps.lua` + `reusable_functions.lua`)
+## Directive 1 — Neovim movement (`lua/config/keymaps.lua` + `reusable_functions.lua` + `mark_actions.lua`)
 
 > [!IMPORTANT]
 > **Scope:** implement Emacs-standard movement in the Neovim config, replacing
 > Vim movement.
+>
+> **Architecture — insert-mode-first, fully modeless (Emacs style):**
+> Neovim is started in **insert mode** and is expected to STAY there. Normal
+> mode is not used as a command grammar. Bare keys self-insert natively (that is
+> exactly what insert mode already does — no per-key mappings are needed). All
+> Emacs commands are available in **every** mode via `EMACS_MODES`, so mode
+> scoping never affects the user's keymaps. Vim's operator model (`d`/`c`/`y`
+> + motion, registers, `.` and macros) is REPLACED by the Emacs mark/kill-ring
+> model (Table 1c and §Vim-features-rebuilt).
 >
 > **Rules:**
 > 1. **Emacs meaning always wins.** Where an Emacs chord collides with an
@@ -38,14 +47,25 @@ different agent (nvim config vs. Hyprland config).
 > 5. The `desc` field of every binding must state **`emacs-native`** (a
 >    standard Emacs binding) or **`custom`** (a bespoke helper we wrote). No
 >    other desc labels.
-> 6. Vim motion keys (`h/j/k/l`, `w/b/e`, `0/$`, `gg/G`, `{`/`}`, `(`/`)`,
->    `f/t/F/T` as motion) are **neutralized** by binding them to
->    `require("config.reusable_functions").disable_keybind` (which notifies
->    `"keybind-disabled"` and does nothing else) — unless listed as a
->    deliberate "survivor" in the Notes.
+> 6. **Vim motion keys are NOT disabled** (`h/j/k/l`, `w/b/e`, `0/$`,
+>    `gg/G`, `{`/`}`, `(`/`)`, `f/t/F/T`, …). Because neovim STARTS in insert
+>    mode and stays there, these bare keys simply **self-insert** — exactly the
+>    Emacs behaviour. No `disable_keybind` "neutralize" mappings are used for
+>    motion keys. (The former "disabled Vim binds" table is therefore removed.)
 > 7. Cells marked *pending* or *TBD* require a helper in
 >    `lua/config/reusable_functions.lua` or user sign-off; do **not** invent a
 >    binding for them.
+> 8. **Plugins that enter normal mode** (pickers, oil, trouble, git, terminal,
+>    etc.) must return the user to **insert mode** when they close/exit, so the
+>    modeless contract is preserved. (Wire via the plugin's `on_close` /
+>    autocmd as part of implementation.)
+> 9. **`timeoutlen` must be set to a reasonable value.** The current config has
+>    `vim.opt.timeoutlen = 666666` (~11 min), which makes multi-key Emacs
+>    sequences (e.g. `C-SPC C-SPC`, `C-x C-w`, `M-g M-g`) hang waiting for the
+>    second key after each prefix. Change it to **`vim.opt.timeoutlen = 300`**
+>    (300 ms) in `lua/config/options.lua`. Sequences like `C-SPC C-SPC` and
+>    `C-u C-SPC` then work normally, and single-key chords feel responsive.
+>    (`ttimeoutlen` may be left at default; it governs keycode timing only.)
 
 ### Shared mode-list constant (paste near the top of `keymaps.lua`)
 
@@ -100,19 +120,24 @@ local EMACS_MODES = { "n", "v", "x", "s", "o", "i", "c", "t" }
 | emacs-keybind | action | nvim-keybind |
 | :--- | :--- | :--- |
 | `C-x b` | switch to previous buffer | `map(EMACS_MODES, "<C-x>b", M.switch_to_prev_buffer, { desc = "emacs-native", silent = true })` |
+| `C-x o` | switch to other window | `map(EMACS_MODES, "<C-x>o", M.smart_other_window, { desc = "emacs-native", silent = true })` |
+| `C-x C-b` | switch to buffer (MRU picker) | `map(EMACS_MODES, "<C-x><C-b>", function() require("config.mru").pick_buffers() end, { desc = "emacs-native", silent = true })` |
 | `C-x C-w` | write CWD to state file | `map(EMACS_MODES, "<C-x><C-w>", M.write_cwd, { desc = "emacs-native", silent = true })` |
 | `C-x h` | select all (mark whole buffer) | `map(EMACS_MODES, "<C-x>h", M.mark_whole_buffer, { desc = "emacs-native", silent = true })` |
 | `C-x <right>` | next buffer | `map(EMACS_MODES, "<C-x><right>", M.next_buffer, { desc = "emacs-native", silent = true })` |
 | `C-x SPC` | blockwise/rectangle selection | `map(EMACS_MODES, "<C-x><Space>", M.visual_block_mode, { desc = "emacs-native", silent = true })` |
 
-### Table 1c — Emacs mark & kill-ring (PENDING implementation)
+### Table 1c — Emacs mark & kill-ring
 
-> [!WARNING]
-> **These bindings are NOT yet decided.** The cells are deliberately left as
-> *pending* so the implementation of each can be discussed and agreed before
-> anything is written. Emacs mark/kill-ring semantics do not map 1:1 onto
-> Neovim (which has no mark ring, no *active* mark, and no kill ring), so every
-> row needs a design decision and likely a helper in `reusable_functions.lua`.
+> [!NOTE]
+> **Implementation status:** the mark/kill-ring core is IMPLEMENTED in
+> **`lua/config/mark_actions.lua`** (see the notes below the table). The
+> four text-object marks (`M-@`, `C-M-@`, `M-h`, `C-M-h`) are DISABLED via
+> `M.disable_keybind`; `C-x C-p` (mark page) is dropped.
+>
+> Emacs mark/kill-ring semantics do not map 1:1 onto Neovim (which has no mark
+> ring, no *active* mark, and no kill ring), so the design leans on visual mode
+> + `gv`/`o` as the mark/region model (see notes).
 >
 > Emacs concepts these rely on (see notes §below):
 > - **The mark** is a single buffer position, separate from point, which can be
@@ -121,24 +146,72 @@ local EMACS_MODES = { "n", "v", "x", "s", "o", "i", "c", "t" }
 >   push onto it; `C-y` yanks the most recent; `M-y` cycles older entries).
 > - **The mark ring** is a per-buffer ring of past mark positions; *global mark*
 >   ring is across buffers.
+>
+> **Implementation home:** all marking/region/kill-ring logic lives in a new
+> module **`lua/config/mark_actions.lua`** (mark state, activate/deactivate,
+> region extraction, exchange, mark ring). Keybindings stay in `keymaps.lua`;
+> `mark_actions.lua` holds the functions, analogous to `reusable_functions.lua`.
+> In the table below, **`MA` = `require("config.mark_actions")`**.
+>
+> **Mark ring (VERIFIED approach):** `mark_actions.lua` keeps a per-buffer mark
+> ring (`MARK_RING_MAX = 16`) and a global ring across buffers
+> (`GLOBAL_MARK_RING_MAX = 16`), mirroring Emacs `mark-ring` /
+> `global-mark-ring`. Setting a mark pushes the position; jumping pops it.
+>
+> **Mark ≈ visual mode (VERIFIED):** setting the mark maps onto entering a
+> **visual selection** — once in visual mode, our `EMACS_MODES` chords remain
+> active (verified: `C-SPC` → visual, then `C-f`/`C-e` chords fire and extend
+> the selection). NOTE: Emacs region is *linear* (point↔mark), which is
+> **charwise/linewise visual (`v`/`V`)**, NOT block visual (`^V`, which is
+> *rectangular*). Emacs's rectangular selection is `C-x SPC` → already mapped
+> to block visual in Table 1b. So `C-SPC` enters **charwise visual (`v`)**.
+>
+> **Evil-mode primitives (VERIFIED):** `gv` reselects the last visual
+> selection, and `o` in visual mode swaps the active cursor end. These are the
+> building blocks for `C-x C-x` (exchange point/mark) and reselect-after-leave.
+>
+> **Precedence:** Emacs wins over nvim. `C-w`, `M-w`, `C-y` REPLACE their
+> existing nvim meanings (nvim `C-w` window prefix / insert delete-word;
+> `<M-w>` = smart-other-window, which moved to `C-x o`; `C-y`).
+>
+> **Kill ring (implemented):** `C-w` (kill_region) yanks+deletes the visual
+> selection; `M-w` (kill_ring_save) copies it; `C-y` (yank) pastes the unnamed
+> register (= kill-ring head). yanky.nvim hooks `TextYankPost` and maintains
+> the deeper ring history automatically. All three operate on the VISUAL
+> selection (the active mark) and return to insert mode.
+>
+> **Deactivated mark (implemented):** `C-SPC C-SPC` (set_deactivated_mark)
+> pushes point to the mark ring WITHOUT entering visual mode — pure mark set,
+> no highlight.
+>
+> **Mark-ring walk (implemented):** `C-u C-SPC` (jump_to_previous_mark) pops the
+> buffer mark ring, jumps WITHOUT highlighting, rotates the ring (current point
+> pushed to the oldest end) so repeated pops walk monotonically backward, and
+> arms `set-mark-command-repeat-pop` so an immediately-following `C-SPC`
+> continues the walk (guarded by `vim.on_key` so any other key disarms it).
+> `C-x C-SPC` (jump_to_previous_global_mark) does the same across buffers via
+> the global mark ring, skipping same-buffer entries.
+>
+> **Text-object marks are DISABLED:** `M-@` (mark word), `C-M-@` (mark sexp),
+> `M-h` (mark paragraph), `C-M-h` (mark defun) are bound to `M.disable_keybind`
+> (`desc = "custom"`). `C-x C-p` (mark page) is DROPPED entirely.
 
 | emacs-keybind | action | nvim-keybind |
 | :--- | :--- | :--- |
-| `C-SPC` / `C-@` | set mark (activate region) | *pending — no nvim active-mark concept; likely custom mark + visual* |
-| `C-g` | cancel selection / deactivate mark | *pending* |
-| `C-x C-x` | exchange point and mark | *pending* |
-| `C-w` | kill region (cut) | *pending — verify vs nvim native `C-w` (delete word / window prefix)* |
-| `M-w` | copy region (kill-ring save) | *pending — COLLIDES with `<M-w>` = smart-other-window in keymaps.lua* |
-| `C-y` | paste (yank) | *pending — maps to kill-ring yank, not vim `p`/`P`* |
-| `M-@` | mark word | *pending* |
-| `C-M-@` | mark S-expression | *pending — treesitter textobject candidate* |
-| `M-h` | mark paragraph | *pending* |
-| `C-M-h` | mark defun (function) | *pending — treesitter function textobject candidate* |
-| `C-x C-p` | mark page | *pending* |
+| `C-SPC` / `C-@` | set mark (activate region) | `map(EMACS_MODES, "<C-SPC>", MA.set_mark, { desc = "emacs-native" })` |
+| `C-g` | cancel selection / deactivate mark | `map(EMACS_MODES, "<C-g>", MA.deactivate_mark, { desc = "emacs-native" })` |
+| `C-x C-x` | exchange point and mark | `map(EMACS_MODES, "<C-x><C-x>", MA.exchange_point_and_mark, { desc = "emacs-native" })` |
+| `C-w` | kill region (cut) | `map(EMACS_MODES, "<C-w>", MA.kill_region, { desc = "emacs-native" })` |
+| `M-w` | copy region (kill-ring save) | `map(EMACS_MODES, "<M-w>", MA.kill_ring_save, { desc = "emacs-native" })` |
+| `C-y` | paste (yank) | `map(EMACS_MODES, "<C-y>", MA.yank, { desc = "emacs-native" })` |
+| `M-@` | mark word (disabled) | `map(EMACS_MODES, "<M-@>", M.disable_keybind, { desc = "custom" })` |
+| `C-M-@` | mark S-expression (disabled) | `map(EMACS_MODES, "<C-M-@>", M.disable_keybind, { desc = "custom" })` |
+| `M-h` | mark paragraph (disabled) | `map(EMACS_MODES, "<M-h>", M.disable_keybind, { desc = "custom" })` |
+| `C-M-h` | mark defun (disabled) | `map(EMACS_MODES, "<C-M-h>", M.disable_keybind, { desc = "custom" })` |
 | `C-x h` | mark whole buffer | `map(EMACS_MODES, "<C-x>h", M.mark_whole_buffer, { desc = "emacs-native", silent = true })` (already in Table 1b) |
-| `C-SPC C-SPC` | set deactivated mark (push mark, no activate) | *pending* |
-| `C-u C-SPC` | jump to previous mark (mark ring) | *pending — needs a per-buffer mark ring* |
-| `C-x C-SPC` | jump to previous global mark | *pending — needs a global mark ring* |
+| `C-SPC C-SPC` | set deactivated mark (push mark, no activate) | `map(EMACS_MODES, "<C-SPC><C-SPC>", MA.set_deactivated_mark, { desc = "emacs-native" })` |
+| `C-u C-SPC` | jump to previous mark (mark ring) | `map(EMACS_MODES, "<C-u><C-SPC>", MA.jump_to_previous_mark, { desc = "emacs-native" })` |
+| `C-x C-SPC` | jump to previous global mark | `map(EMACS_MODES, "<C-x><C-SPC>", MA.jump_to_previous_global_mark, { desc = "emacs-native" })` |
 
 #### Notes (Table 1c)
 - **Existing nvim infrastructure** we can build on:
@@ -165,18 +238,72 @@ local EMACS_MODES = { "n", "v", "x", "s", "o", "i", "c", "t" }
   module (store lnum/col, expose activate/deactivate/exchange) rather than
   abusing visual mode.
 
-### Disabled / reloc-  Vim binds (bind to `disable_keybind`, `desc = "custom"`)
+### Vim motion keys — no longer disabled
 
-| old vim bind | action | nvim-keybind |
-| :--- | :--- | :--- |
-| `h` / `j` / `k` / `l` | (neutralized) | `map(EMACS_MODES, "<key>", M.disable_keybind, { desc = "custom" })` |
-| `w` / `b` / `e` / `ge` | (neutralized) | `map(EMACS_MODES, "<key>", M.disable_keybind, { desc = "custom" })` |
-| `0` / `$` / `^` / `g_` | (neutralized) | `map(EMACS_MODES, "<key>", M.disable_keybind, { desc = "custom" })` |
-| `gg` / `G` | (neutralized) | `map(EMACS_MODES, "<key>", M.disable_keybind, { desc = "custom" })` |
-| `{` / `}` (`(` / `)`) | (neutralized) | `map(EMACS_MODES, "<key>", M.disable_keybind, { desc = "custom" })` |
-| `f` / `t` / `F` / `T` | (neutralized as motion) | `map(EMACS_MODES, "<key>", M.disable_keybind, { desc = "custom" })` |
+> Because neovim STARTS in **insert mode** and stays there, bare Vim motion
+> keys (`h`, `j`, `k`, `l`, `w`, `b`, `e`, `ge`, `0`, `$`, `^`, `g_`, `gg`,
+> `G`, `{`, `}`, `(`, `)`, `f`, `t`, `F`, `T`, …) are **not bound at all**. In
+> insert mode they simply self-insert their own character — exactly Emacs's
+> behaviour. There is NO `disable_keybind` "neutralize" layer for motions.
+>
+> The old "disabled Vim binds" table is removed. `disable_keybind` remains in
+> `reusable_functions.lua` only for keys we *explicitly* choose to disable for
+> other reasons (e.g. `C-r`, `C-M-l`).
+
+### §Vim-features-rebuilt — Vim features replaced by Emacs equivalents
+
+> These are NOT keybinds to port one-by-one; they are Vim *features* that the
+> insert-mode-first, modeless design replaces with Emacs equivalents. Each row
+> is listed so the user can vet what replaces what. Implementation is the
+> "text manipulation" phase (next).
+
+| Vim feature | Vim default | Emacs replacement | nvim-keybind |
+| :--- | :--- | :--- | :--- |
+| Delete operator | `d` + motion | kill region | *pending — see Table 1c `C-w`* |
+| Change operator | `c` + motion | kill region then type | *pending — see Table 1c `C-w`* |
+| Yank operator | `y` + motion | kill-ring save | *pending — see Table 1c `M-w`* |
+| Put / paste | `p` / `P` | yank from kill ring | *pending — see Table 1c `C-y`* |
+| Visual selection | `v` / `V` / `C-v` | set mark + region | *pending — see Table 1c `C-SPC`* |
+| Undo | `u` | undo (undo-tree plugin) | *pending* |
+| Redo | `C-r` | redo (undo-tree) | *pending* |
+| Delete char | `x` | `C-d` (delete char forward) | *pending* |
+| Replace char | `r` | (none; overwrite via typing) | *pending — likely N/A* |
+| Repeat last | `.` | (none; Emacs has no dot-repeat) | *pending — likely N/A* |
+| Macros | `q` / `@` | keyboard macros `C-x (` / `C-x )` / `C-x e` | *pending — nvim FORBIDS macro start/stop from a mapping (see notes); needs a custom recorder* |
+| Registers | `"a` etc. | kill ring (single ring) | *pending — yanky.nvim backend* |
+| Ex command line | `:` | `M-x` → Snacks command-history picker (what `:` maps to today) | `map(EMACS_MODES, "<M-x>", function() Snacks.picker.command_history() end, { desc = "emacs-native" })` |
+| Count prefix | `3j` etc. | numeric arg `C-u 3` / `M-3` | *pending — `C-u` becomes prefix-arg (replaces half-page-up), `M-<digit>` counts* |
 
 #### Notes (Directive 1)
+- **Undo/redo (pending keybinds):** use the **undo-tree** approach (nvim's
+  `undotree()` exposes the branching tree; `mbbill/undotree` is already
+  installed, toggled at `<leader>GU`). NOTE: `mbbill/undotree` is a
+  normal-mode TUI panel (`j`/`k` navigation) — it fights the modeless
+  insert-first goal, so it will need an insert-friendly wrapper or a different
+  undo-tree UI. Undo/redo KEYBINDS are intentionally left **pending** (simple
+  is preferred).
+- **`M-x` = what `:` currently maps to.** `:` is presently bound (in
+  `lua/plugins/snacks.lua`) to `Snacks.picker.command_history()`. `M-x` takes
+  that same function (`desc = "emacs-native"`).
+  - ⚠️ **`:` must be FREED**: once `M-x` owns command-history, the bare `:`
+    binding is removed so `:` inserts a literal `:` (Emacs behaviour). `:`
+    currently lives in `snacks.lua`'s `keys`, not `keymaps.lua` — remove/repoint
+    it during implementation.
+- **`C-u` becomes the Emacs prefix argument** (`universal-argument`), NOT
+  half-page-up. The existing `C-u` = `<C-u>` scroll behaviour is replaced.
+  `M-<digit>` supplies a numeric count. Prototyping needed for how nvim exposes
+  a running numeric prefix across a mapping chain.
+- **Macros (`C-x (`, `C-x )`, `C-x e`) — nvim FORBIDS remapping macro control.**
+  Per `:h complex-repeat`, the `q` (record) command "doesn't work inside a
+  mapping and :normal", and `@` has similar constraints. PROTOTYPED: mapping a
+  key to `normal! qq` starts recording but the STOP key itself gets recorded
+  into the register, and `q`/`@` inside mappings are disabled. So Emacs
+  keyboard macros CANNOT be a thin remap of `q`/`@`; they need a **custom
+  recorder** (e.g. capture via `vim.on_key` while a recording flag is set, then
+  replay via `nvim_feedkeys`). Left **pending** pending that custom recorder.
+- **Startup:** `init.lua` runs `vim.cmd("startinsert")` on `VimEnter` (and
+  re-enters insert after plugin/picker closes — see rule 8) so nvim is modeless
+  from the first keystroke.
 - `M.disable_keybind`, `M.switch_to_prev_buffer`, `M.write_cwd`,
   `M.mark_whole_buffer`, `M.next_buffer`, and `M.visual_block_mode` live in
   `lua/config/reusable_functions.lua`; the `vim.keymap.set` lines live in
@@ -205,9 +332,11 @@ local EMACS_MODES = { "n", "v", "x", "s", "o", "i", "c", "t" }
 - `C-M-l` (reposition window) is deliberately DISABLED — bound to
   `M.disable_keybind` (`desc = "custom"`) so pressing it notifies
   `"keybind-disabled"`.
-- The old single-chord vim binds are **fully released**, not relocated: their
-  functions are re-homed under `C-x` (Table 1b) or disabled. There is no
-  remaining Vim-native single-chord fallback.
+- The old single-chord vim binds are **fully released, not neutralized**: with
+  nvim starting in insert mode, bare motion keys self-insert; their former
+  normal-mode functions are re-homed under `C-x` (Table 1b) or replaced by the
+  Emacs mark/kill-ring model (§Vim-features-rebuilt). There is no
+  `disable_keybind` motion layer.
 - `M.goto_line()` is implemented (prompt for a line, clamp into range, center
   with `zz`, notify WARN on non-numeric input). `M.goto_column()` is
   implemented (prompt for a character column, clamp, `normal! <n>|`, WARN on

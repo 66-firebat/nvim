@@ -163,8 +163,12 @@ vim.keymap.set({ "n", "x", "v" }, ";", function()
 end, { noremap = true, desc = "[statuscolumn]: static-label line jump" })
 
 -- Jumps to marks (respecting mark column positions), recording to jumplist
-vim.keymap.set("n", "'", function() M.jump_to_mark("`") end, { desc = "Jump to exact mark column" })
-vim.keymap.set("n", '"', function() M.jump_to_mark("'") end, { desc = "Jump to mark line start" })
+vim.keymap.set("n", "'", function()
+  require("config.mark_actions").jump_to_mark("`")
+end, { desc = "Jump to exact mark column" })
+vim.keymap.set("n", '"', function()
+  require("config.mark_actions").jump_to_mark("'")
+end, { desc = "Jump to mark line start" })
 
 -- Pipes zoxide output to an oil buffer
 vim.keymap.set("n", "<M-f>", function()

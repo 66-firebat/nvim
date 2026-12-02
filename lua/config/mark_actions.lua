@@ -295,6 +295,34 @@ function M.exchange_point_and_mark()
 end
 
 -- =============================================================================
+--  §3b Named-mark jump (Emacs `jump-to-register` / vim mark jump)
+-- =============================================================================
+
+--- Jump to a mark (global or local), recording the pre-jump position in the
+--- global jump ring so C-o returns here.  `mode` is "`" (exact column) or
+--- "'" (line start).
+--- Emacs: jumping to a mark records to the `evil-jump` list.
+--- Used by the `'` / `"` mark jumps AND by the `C-x r j` register jump.
+function M.jump_to_mark(mode)
+  -- Read the target mark character (a-z / A-Z).
+  local ch = vim.fn.nr2char(vim.fn.getchar())
+  if ch == "\27" or ch == "" then
+    return
+  end
+  -- Record current position before the jump.
+  local ok, jump = pcall(require, "config.jump_actions")
+  if ok and jump and jump.push then
+    jump.push()
+  end
+  -- Perform the mark jump: ` for exact column, ' for line start.
+  vim.cmd("normal! " .. mode .. ch)
+  -- Record the destination we arrived at.
+  if ok and jump and jump.arrive then
+    jump.arrive()
+  end
+end
+
+-- =============================================================================
 --  §4  Mark ring navigation entry points (Emacs C-u C-SPC, C-x C-SPC)
 -- =============================================================================
 

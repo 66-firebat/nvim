@@ -319,3 +319,41 @@ so all keymaps live in one place. The `<leader>g` git binds have already moved.
 Still to move: `<leader>t` toggles (`lua/config/toggles.lua`), the `<leader>G`
 gitsigns/fugitive binds (`lua/plugins/git.lua`), and any `keys = { ... }` entries
 in other plugin specs (e.g. `lua/plugins/extra.lua`, `lua/plugins/snacks.lua`).
+
+---
+
+## 6. Rectangles / regions for marks & bookmarks
+
+**Goal:** extend marks (single-char, via `statuscolumn.lua`) and bookmarks
+(`lua/config/bookmarks.lua`) to store a **selected region / rectangle**, not
+just a single `(file, line, col)` position.
+
+**Why:** Emacs registers and bookmarks can hold rectangles and text regions
+(`rectangle-mark-mode`, `point-to-register` with an active region). Today both
+stores are position-only — see `bookmarks.lua` (`{ file, line, col }`) and
+`statuscolumn.set_mark` / `reusable_functions.jump_to_mark` (single caret).
+
+**Approach (when picked up):**
+- Extend the stored schema from `{file,line,col}` to optionally
+  `{file,line,col,end_line,end_col,kind="region"|"rectangle"}`.
+- On jump, if a region/rectangle is stored, restore the visual selection
+  (charwise for region, blockwise for rectangle) instead of a single cursor.
+- Keep the JSON backward-compatible: entries without `end_line` remain plain
+  positions.
+
+---
+
+## 7. Custom keyboard-macro recorder (`C-x (`, `C-x )`, `C-x e`)
+
+**Goal:** Emacs-style keyboard macros. nvim **forbids** remapping macro control
+(`:h complex-repeat`: `q` "doesn't work inside a mapping and :normal"; `@`
+similar), and prototyping confirmed mapping a key to `normal! qq` records the
+STOP key itself and disables `q`/`@`.
+
+**Approach (when picked up):**
+- `C-x (` → start recording: set a flag + `vim.on_key` that appends each key to a
+  Lua buffer.
+- `C-x )` → stop recording, store the captured key list.
+- `C-x e` → replay via `nvim_feedkeys(concat(keys))`.
+- Handle `<Esc>`/cancel, nested/aborted recording, and multi-line replay.
+- Deferred until after the core Emacs keybind connect-everything step.

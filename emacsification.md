@@ -22,6 +22,9 @@ different agent (nvim config vs. Hyprland config).
 >   kill-region / kill-ring-save / yank. Navigation for `C-u C-SPC` / `C-x C-SPC`.
 > - `lua/config/jump_actions.lua` — the jump RING (`C-o`/`C-i`), built on
 >   `ring_definition`; persisted to disk.
+> - `lua/config/bookmarks.lua` — persistent multi-word NAMED locations
+>   (`C-x r m`/`b`/`l`), JSON at `stdpath("state")/bookmarks.json`. Positions
+>   only for now (rectangle support TODO).
 > - `lua/config/ring_definition.lua` — generic MRU **pointer-ring** framework
 >   (schema + optional JSON persistence). ONE navigation model (pointer); no
 >   rotate. Any future ring (recent files, etc.) instantiates this.
@@ -230,9 +233,9 @@ local EMACS_MODES = { "n", "v", "x", "s", "o", "i", "c", "t" }
 
 #### Notes (Table 1c)
 - **Existing nvim infrastructure** we can build on:
-  - `statuscolumn.set_mark()` / `M.jump_to_mark(mode)` already implement named
-    (a-z/A-Z) marks with a recency list and a gutter display
-    (`config/statuscolumn.lua`). These are *named* marks, NOT the Emacs
+  - `statuscolumn.set_mark()` / `mark_actions.jump_to_mark(mode)` already
+    implement named (a-z/A-Z) marks with a recency list and a gutter display
+    (`statuscolumn.lua` + `mark_actions.lua`). These are *named* marks, NOT the Emacs
     anonymous "the mark".
   - `config.jumplist.lua` is a custom global jump ring — a possible basis for a
     **mark ring**, but it is jump-history, not mark-history.
@@ -252,6 +255,58 @@ local EMACS_MODES = { "n", "v", "x", "s", "o", "i", "c", "t" }
   visual selection is transient. A faithful port likely needs a custom mark
   module (store lnum/col, expose activate/deactivate/exchange) rather than
   abusing visual mode.
+
+### Table 1d — Emacs registers & bookmarks (`C-x r` prefix)
+
+> **Registers** = single-char POSITION registers (`C-x r SPC` / `C-x r j`).
+> They REUSE the existing mark store (same functions as `m` / `` ` ``;
+> `statuscolumn.lua` is NOT modified): `C-x r SPC` = `statuscolumn.set_mark`,
+> `C-x r j` = `MA.jump_to_mark` (in `mark_actions.lua`).
+>
+> [!NOTE]
+> **Registers follow VIM MARK scope, NOT Emacs's "all registers are global".**
+> This is a deliberate, accepted deviation. Because registers piggyback on vim
+> marks:
+> - lowercase `a-z` registers are **buffer-local** (NOT global),
+> - uppercase `A-Z` registers are **global** (cross-buffer, persisted in shada).
+>
+> So a lowercase register only resolves within the buffer it was set in. Use
+> uppercase for cross-buffer/cross-file register jumps. (Emacs would treat
+> `a` and `A` both as global; here they differ. This is documented, not a bug.)
+>
+> **Bookmarks** = multi-word NAMED, persistent locations (`C-x r m` / `C-x r b`
+> / `C-x r l`). Vim marks are physically single-char (E474), so bookmarks use a
+> dedicated store: **`lua/config/bookmarks.lua`** (JSON at
+> `stdpath("state")/bookmarks.json`). Positions only for now — see TODO.md for
+> future rectangle/region support.
+
+| emacs-keybind | action | desc | nvim-keybind |
+| :--- | :--- | :--- | :--- |
+| `C-x r SPC` | point-to-register (save point to a char register) | `custom` | `map(EMACS_MODES, "<C-x>r<Space>", function() require("config.statuscolumn").set_mark() end, { desc = "custom" })` |
+| `C-x r j` | jump-to-register (jump to a char register) | `custom` | `map(EMACS_MODES, "<C-x>rj", function() MA.jump_to_mark("\`") end, { desc = "custom" })` |
+| `C-x r m` | bookmark-set (named, persistent) | `emacs-native` | `map(EMACS_MODES, "<C-x>rm", require("config.bookmarks").set, { desc = "emacs-native" })` |
+| `C-x r b` | bookmark-jump | `emacs-native` | `map(EMACS_MODES, "<C-x>rb", require("config.bookmarks").jump, { desc = "emacs-native" })` |
+| `C-x r l` | list-bookmarks (manage / delete) | `emacs-native` | `map(EMACS_MODES, "<C-x>rl", require("config.bookmarks").list, { desc = "emacs-native" })` |
+
+#### Notes (Table 1d)
+- Registers store **positions only** (Emacs registers can hold text/rects/numbers;
+  out of scope — the kill ring handles text).
+- **Register scope = vim mark scope** (see the NOTE above): `a-z` buffer-local,
+  `A-Z` global. Not Emacs-global. Accepted deviation.
+- **Function location (avoid confusion):** the mark SETTER
+  (`statuscolumn.set_mark`) lives in `statuscolumn.lua`, but its partner the
+  mark JUMPER (`reusable_functions.jump_to_mark`) lives in
+  `reusable_functions.lua`. Both are used by `C-x r SPC`/`C-x r j` AND by the
+  plain `m` / `` ` `` / `'` binds. They are the same mark store.
+- **Do NOT confuse `C-x r j` with `C-;`.** `C-x r j` = jump to a saved
+  MARK/register position. `C-;` (Table 1) = `statuscolumn.jump()` = a
+  static-label LINE LEAP (leap UI), an unrelated feature that merely lives in
+  the same `statuscolumn.lua` module. Different mechanisms, no overlap.
+- Bookmarks store **positions only** for now; rectangle/region support is a
+  TODO (see TODO.md).
+- `C-x r j` takes the next typed char as the register name (same as native `` ` ``).
+- `bookmarks.lua` uses `vim.ui.input`/`vim.ui.select` prompts (no picker
+  dependency); can be upgraded to a Snacks picker later.
 
 ### Vim motion keys — no longer disabled
 
@@ -274,29 +329,28 @@ local EMACS_MODES = { "n", "v", "x", "s", "o", "i", "c", "t" }
 
 | Vim feature | Vim default | Emacs replacement | nvim-keybind |
 | :--- | :--- | :--- | :--- |
-| Delete operator | `d` + motion | kill region | *pending — see Table 1c `C-w`* |
-| Change operator | `c` + motion | kill region then type | *pending — see Table 1c `C-w`* |
-| Yank operator | `y` + motion | kill-ring save | *pending — see Table 1c `M-w`* |
-| Put / paste | `p` / `P` | yank from kill ring | *pending — see Table 1c `C-y`* |
-| Visual selection | `v` / `V` / `C-v` | set mark + region | *pending — see Table 1c `C-SPC`* |
-| Undo | `u` | undo (undo-tree plugin) | *pending* |
-| Redo | `C-r` | redo (undo-tree) | *pending* |
-| Delete char | `x` | `C-d` (delete char forward) | *pending* |
-| Replace char | `r` | (none; overwrite via typing) | *pending — likely N/A* |
-| Repeat last | `.` | (none; Emacs has no dot-repeat) | *pending — likely N/A* |
-| Macros | `q` / `@` | keyboard macros `C-x (` / `C-x )` / `C-x e` | *pending — nvim FORBIDS macro start/stop from a mapping (see notes); needs a custom recorder* |
-| Registers | `"a` etc. | kill ring (single ring) | *pending — yanky.nvim backend* |
+| Delete operator | `d` + motion | kill region | see Table 1c `C-w` (`MA.kill_region`) |
+| Change operator | `c` + motion | kill region then type | see Table 1c `C-w` (`MA.kill_region`) |
+| Yank operator | `y` + motion | kill-ring save | see Table 1c `M-w` (`MA.kill_ring_save`) |
+| Put / paste | `p` / `P` | yank from kill ring | see Table 1c `C-y` (`MA.yank`) |
+| Visual selection | `v` / `V` / `C-v` | set mark + region | see Table 1c `C-SPC` (`MA.set_mark`) |
+| Undo | `u` | `C-/` undo (linear) | `map(EMACS_MODES, "<C-/>", function() vim.cmd("stopinsert"); vim.cmd("undo"); vim.cmd("startinsert") end, { desc = "emacs-native" })` |
+| Redo | `C-r` | `C-?` redo (linear) | `map(EMACS_MODES, "<C-?>", function() vim.cmd("stopinsert"); vim.cmd("redo"); vim.cmd("startinsert") end, { desc = "emacs-native" })` |
+| Delete char | `x` | `C-d` (delete char forward) | `map(EMACS_MODES, "<C-d>", function() vim.cmd("stopinsert"); vim.cmd("normal! x"); vim.cmd("startinsert") end, { desc = "emacs-native" })` |
+| Replace char | `r` | DROPPED (typing overwrites; `r` self-inserts) | *N/A — dropped* |
+| Repeat last | `.` | DROPPED (Emacs has no dot-repeat; `.` self-inserts) | *N/A — dropped* |
+| Macros | `q` / `@` | keyboard macros `C-x (` / `C-x )` / `C-x e` | *DEFERRED — see TODO.md; nvim forbids `q`/`@` remap, needs a custom `vim.on_key` recorder* |
+| Registers | `"a` etc. | DROPPED (single kill ring, no named text registers) | *N/A — dropped; see Table 1d for POSITION registers* |
 | Ex command line | `:` | `M-x` → Snacks command-history picker (what `:` maps to today) | `map(EMACS_MODES, "<M-x>", function() Snacks.picker.command_history() end, { desc = "emacs-native" })` |
-| Count prefix | `3j` etc. | numeric arg `C-u 3` / `M-3` | *pending — `C-u` becomes prefix-arg (replaces half-page-up), `M-<digit>` counts* |
+| Count prefix | `3j` etc. | `M-<digit>` = digit-argument (pending count consumed by the next motion) | *see Count-prefix note; needs count-aware motion wrappers* |
 
 #### Notes (Directive 1)
-- **Undo/redo (pending keybinds):** use the **undo-tree** approach (nvim's
-  `undotree()` exposes the branching tree; `mbbill/undotree` is already
-  installed, toggled at `<leader>GU`). NOTE: `mbbill/undotree` is a
-  normal-mode TUI panel (`j`/`k` navigation) — it fights the modeless
-  insert-first goal, so it will need an insert-friendly wrapper or a different
-  undo-tree UI. Undo/redo KEYBINDS are intentionally left **pending** (simple
-  is preferred).
+- **Undo/redo (RESOLVED):** linear chords **`C-/` = undo**, **`C-?` = redo**
+  (`desc = "emacs-native"`), re-entering insert after. The branching undo-TREE
+  UI is handled by **`Snacks.picker.undo()`** (already at `<leader>su`), which is
+  insert-friendly — so **`mbbill/undotree` (`<leader>GU`) is DROPPED** (it is a
+  normal-mode TUI panel that fights the modeless goal). Use the Snacks picker
+  for tree navigation/undo-jumps.
 - **`M-x` = what `:` currently maps to.** `:` is presently bound (in
   `lua/plugins/snacks.lua`) to `Snacks.picker.command_history()`. `M-x` takes
   that same function (`desc = "emacs-native"`).
@@ -304,18 +358,30 @@ local EMACS_MODES = { "n", "v", "x", "s", "o", "i", "c", "t" }
     binding is removed so `:` inserts a literal `:` (Emacs behaviour). `:`
     currently lives in `snacks.lua`'s `keys`, not `keymaps.lua` — remove/repoint
     it during implementation.
-- **`C-u` becomes the Emacs prefix argument** (`universal-argument`), NOT
-  half-page-up. The existing `C-u` = `<C-u>` scroll behaviour is replaced.
-  `M-<digit>` supplies a numeric count. Prototyping needed for how nvim exposes
-  a running numeric prefix across a mapping chain.
-- **Macros (`C-x (`, `C-x )`, `C-x e`) — nvim FORBIDS remapping macro control.**
-  Per `:h complex-repeat`, the `q` (record) command "doesn't work inside a
-  mapping and :normal", and `@` has similar constraints. PROTOTYPED: mapping a
-  key to `normal! qq` starts recording but the STOP key itself gets recorded
-  into the register, and `q`/`@` inside mappings are disabled. So Emacs
-  keyboard macros CANNOT be a thin remap of `q`/`@`; they need a **custom
-  recorder** (e.g. capture via `vim.on_key` while a recording flag is set, then
-  replay via `nvim_feedkeys`). Left **pending** pending that custom recorder.
+- **Count prefix (`M-<digit>`, NOT `C-u`):** a PROMPT-based `C-u` (ask the
+  user for a number) is NOT feasible — nvim's typeahead counts must be
+  immediately followed by their motion, so a blocking prompt swallows the next
+  keys and feeding a bare count deadlocks the loop (all three prototyped and
+  failed). INSTEAD use an **Emacs-style pending-count register**:
+  - `M-<digit>` (`digit-argument`) appends the digit to a Lua `pending_count`
+    var (`pending = pending*10 + digit`, supports multi-digit).
+  - Each Emacs MOTION wrapper calls `take_count()` (returns pending count or 1,
+    then clears it) and applies it, e.g. `normal! <n>w`.
+  - VERIFIED to work with SEPARATE keypresses (M-3, pause, M-f => 3 words),
+    unlike nvim's native count prefix which deadlocks when fed without its motion.
+  - Requires every Emacs motion (`M-f`, `M-b`, `C-f`, `C-n`, `M-}>`, ...) to
+    route through a count-aware wrapper (they are already custom mappings, so
+    mechanical). Bind `M-<0>`..`M-<9>` similarly.
+  - `C-u` is left FREE (so `C-u C-SPC` mark-ring works cleanly); `C-u` is NOT
+    the count mechanism and keeps no special meaning (it self-inserts / native).
+- **Macros (`C-x (`, `C-x )`, `C-x e`) — DEFERRED (user decision).**
+  nvim FORBIDS remapping macro control: per `:h complex-repeat`, `q` (record)
+  "doesn't work inside a mapping and :normal" and `@` has similar constraints.
+  PROTOTYPED: mapping a key to `normal! qq` starts recording but the STOP key
+  itself gets recorded, and `q`/`@` inside mappings are disabled. So Emacs
+  keyboard macros CANNOT be a thin remap; they need a **custom `vim.on_key`
+  recorder** (capture while recording, replay via `nvim_feedkeys`). DEFERRED
+  until after core connect-everything; tracked in TODO.md.
 - **Startup:** `init.lua` runs `vim.cmd("startinsert")` on `VimEnter` (and
   re-enters insert after plugin/picker closes — see rule 8) so nvim is modeless
   from the first keystroke.

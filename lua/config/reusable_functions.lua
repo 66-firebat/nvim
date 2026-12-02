@@ -1144,7 +1144,9 @@ function M.goto_line()
     n = math.max(1, math.min(n, total))
 
     -- <n>G jumps (and records a jump); zz centers the target line.
-    vim.cmd(n .. "G")
+    -- NOTE: prefix with `normal!` — a bare `:25G` is parsed as an Ex command and
+    -- fails with E492; it must be executed as normal-mode `G`.
+    vim.cmd("normal! " .. n .. "G")
     vim.cmd("normal! zz")
   end)
 end

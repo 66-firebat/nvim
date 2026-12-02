@@ -82,6 +82,21 @@ different agent (nvim config vs. Hyprland config).
 >    (300 ms) in `lua/config/options.lua`. Sequences like `C-SPC C-SPC` and
 >    `C-u C-SPC` then work normally, and single-key chords feel responsive.
 >    (`ttimeoutlen` may be left at default; it governs keycode timing only.)
+> 10. **Every keybind MUST have a test proving it works EXACTLY to spec.**
+>    No binding is considered implemented until a corresponding test in
+>    `tests/lua/<area>_spec.lua` passes. Tests run headlessly with:
+>
+>    ```
+>    nvim --headless -l tests/run.lua
+>    ```
+>
+>    The runner (`tests/run.lua`) discovers `tests/lua/*_spec.lua`, uses the
+>    dependency-free helpers in `tests/helpers.lua`, prints pass/fail per case,
+>    and exits non-zero on any failure. Each spec `require`s ONLY the module it
+>    exercises (not the full config), so tests stay hermetic. A test must assert
+>    the exact post-condition from this document's tables (cursor line/col,
+>    buffer text, register contents, mode, ring state) — not merely that a
+>    keymap exists.
 
 ### Shared mode-list constant (paste near the top of `keymaps.lua`)
 

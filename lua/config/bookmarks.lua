@@ -86,6 +86,7 @@ local function set_named(name, file)
   local row, col = unpack(vim.api.nvim_win_get_cursor(0))
   file = file or vim.api.nvim_buf_get_name(buf)
   bookmarks[name] = {
+    bufnr = buf,
     file = file,
     line = row,
     col = col,
@@ -97,7 +98,20 @@ end
 --- Resolve a bookmark's file to a live buffer (opening it if needed) and move
 --- the cursor there.
 local function restore(entry)
-  if not entry or not entry.file or entry.file == "" then
+  if not entry then
+    return false
+  end
+  -- Unnamed buffer with a live bufnr in THIS session: jump by bufnr.
+  if (not entry.file or entry.file == "") and entry.bufnr and vim.api.nvim_buf_is_valid(entry.bufnr) then
+    vim.api.nvim_set_current_buf(entry.bufnr)
+    local lc = math.max(vim.api.nvim_buf_line_count(entry.bufnr), 1)
+    local line = math.min(math.max(entry.line or 1, 1), lc)
+    local text = vim.api.nvim_buf_get_lines(entry.bufnr, line - 1, line, false)[1] or ""
+    local col = math.min(math.max(entry.col or 0, 0), #text)
+    vim.api.nvim_win_set_cursor(0, { line, col })
+    return true
+  end
+  if not entry.file or entry.file == "" then
     return false
   end
   local want = norm_path(entry.file)

@@ -1093,4 +1093,48 @@ function M.math_image_buffer()
   vim.fn.system({ "sh", "-c", launch .. " >/dev/null 2>&1 &" })
 end
 
+-- =============================================================================
+--  Emacsification helpers
+-- =============================================================================
+
+--- "Disable" a keybind: notify that this binding is intentionally disabled and
+--- do nothing else.  Used to neutralize retired Vim-motion keys so they are
+--- not silently lost — the notification makes the intent explicit.
+function M.disable_keybind()
+  vim.notify("keybind-disabled", vim.log.levels.INFO, { title = "emacsification" })
+end
+
+--- Switch to the previously edited buffer (native `buffer #`).
+--- Emacs: `C-x b` (switch-to-prev-buffer).
+function M.switch_to_prev_buffer()
+  vim.cmd("buffer #")
+end
+
+--- Write the current working directory to a state file.
+--- Emacs: `C-x C-w` (working directory state output).
+function M.write_cwd()
+  local cwd = vim.fn.getcwd()
+  local cwd_file = vim.env.NVIM_CWD_FILE or vim.fn.stdpath("state") .. "/cwd"
+  vim.fn.writefile({ cwd }, cwd_file)
+  vim.notify("Wrote CWD: " .. cwd, vim.log.levels.INFO)
+end
+
+--- Select the whole buffer.
+--- Emacs: `C-x h` (mark-whole-buffer).
+function M.mark_whole_buffer()
+  vim.cmd("normal! ggVG")
+end
+
+--- Switch to the next buffer.
+--- Emacs: `C-x <right>` (next-buffer).
+function M.next_buffer()
+  vim.cmd("bnext")
+end
+
+--- Enter blockwise visual (rectangle) selection.
+--- Emacs: `C-x SPC` (rectangle-mark-mode).
+function M.visual_block_mode()
+  vim.cmd("normal! " .. vim.api.nvim_replace_termcodes("<C-v>", true, false, true))
+end
+
 return M

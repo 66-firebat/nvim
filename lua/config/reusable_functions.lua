@@ -1137,4 +1137,134 @@ function M.visual_block_mode()
   vim.cmd("normal! " .. vim.api.nvim_replace_termcodes("<C-v>", true, false, true))
 end
 
+--- Jump to a line number (Emacs: `M-g M-g` / `goto-line`).
+--- Prompts for a line number, defaulting to the current line; clamps into
+--- range and centers the target line. Errors on non-numeric input.
+function M.goto_line()
+  local total = vim.fn.line("$")
+  local current = vim.fn.line(".")
+
+  vim.ui.input({
+    prompt = "Goto line (1-" .. total .. "): ",
+    default = tostring(current),
+  }, function(input)
+    -- input is nil when the prompt is cancelled (e.g. <Esc>).
+    if not input or input == "" then
+      return
+    end
+
+    local n = tonumber(input)
+    if not n then
+      vim.notify("Not a number: " .. input, vim.log.levels.WARN)
+      return
+    end
+
+    -- Clamp into range; out-of-range clamps to the nearest bound.
+    n = math.max(1, math.min(n, total))
+
+    -- <n>G jumps (and records a jump); zz centers the target line.
+    vim.cmd(n .. "G")
+    vim.cmd("normal! zz")
+  end)
+end
+
+--- Move to a specific column on the current line (Emacs: `M-g Tab` /
+--- `move-to-column`). Prompts for a column number, defaulting to the current
+--- column. Uses the character column (`col`), not the visual column.
+function M.goto_column()
+  local current = vim.fn.col(".")
+  local total = vim.fn.col({ vim.fn.line("."), "$" })
+
+  vim.ui.input({
+    prompt = "Goto column (1-" .. total .. "): ",
+    default = tostring(current),
+  }, function(input)
+    if not input or input == "" then
+      return
+    end
+
+    local n = tonumber(input)
+    if not n then
+      vim.notify("Not a number: " .. input, vim.log.levels.WARN)
+      return
+    end
+
+    -- Clamp into range.
+    n = math.max(1, math.min(n, total))
+
+    -- <n>| moves the cursor to column n (character-based) on the current line.
+    vim.cmd("normal! " .. n .. "|")
+  end)
+end
+
+-- Cycle state for recenter_top_bottom.  Emacs `recenter-top-bottom` cycles
+-- `middle -> top -> bottom` but ONLY advances the cycle while the immediately
+-- previous command was ALSO `C-l`.  Any other keypress resets it.
+local RECENTER_POSITIONS = { "middle", "top", "bottom" }
+local recenter_last_op = nil
+
+-- Manufactured "last command" via vim.on_key.  Neovim has no readable
+-- `v:last_command`, but `vim.on_key` reports the RESOLVED keystroke after
+-- mapping in its second argument, which decodes (via keytrans) to the exact
+-- mapping lhs that ran (e.g. "<C-L>", "<C-F>", "<M-g><M-g>").  We keep the
+-- key BEFORE the current one so `recenter_top_bottom` can reproduce Emacs's
+-- `(eq this-command last-command)` check exactly.
+local RECENTER_LHS = "<C-L>"
+local prev_key = nil      -- resolved key before the one being processed now
+local current_key = nil   -- resolved key currently being processed
+
+--- Record every keypress's resolved mapping.  `on_key` fires BEFORE the
+--- mapping body runs, so at call time `current_key` is the key that is about
+--- to invoke `recenter_top_bottom`, and `prev_key` is the key before it.
+local function _on_key(_, mapped)
+  if mapped and mapped ~= "" then
+    prev_key = current_key
+    current_key = vim.fn.keytrans(mapped)
+  end
+end
+
+--- Reset cache so the next `C-l` starts from the middle.
+function M.reset_recenter_cycle()
+  recenter_last_op = nil
+  prev_key = nil
+  current_key = nil
+end
+
+--- Re-feed the cursor's line to the middle / top / bottom of the window in a
+--- cycle, mirroring Emacs `C-l` (`recenter-top-bottom`).  The cycle only
+--- advances when the PREVIOUS keypress was also this `C-l` mapping; any other
+--- key resets it (Emacs: `eq this-command last-command`).
+function M.recenter_top_bottom()
+  if prev_key == RECENTER_LHS then
+    -- consecutive C-l: advance to next position (wrap)
+    local idx = 1
+    for i, p in ipairs(RECENTER_POSITIONS) do
+      if p == recenter_last_op then
+        idx = i
+        break
+      end
+    end
+    idx = (idx % #RECENTER_POSITIONS) + 1
+    recenter_last_op = RECENTER_POSITIONS[idx]
+  else
+    recenter_last_op = RECENTER_POSITIONS[1] -- "middle"
+  end
+
+  if recenter_last_op == "top" then
+    vim.cmd("normal! zt")
+  elseif recenter_last_op == "bottom" then
+    vim.cmd("normal! zb")
+  else
+    vim.cmd("normal! zz")
+  end
+end
+
+--- Install the `vim.on_key` hook that tracks the last resolved mapping.  This
+--- is Neovim's real equivalent of Emacs's `last-command`: `on_key`'s second
+--- argument is the key AFTER remapping, and `keytrans` turns it into the exact
+--- mapping lhs.  Call once from `init.lua`.
+function M.setup_recenter()
+  vim.on_key(_on_key)
+end
+
 return M

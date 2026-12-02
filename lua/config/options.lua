@@ -44,7 +44,10 @@ vim.opt.splitbelow = true				-- force all horizontal splits to go below current 
 vim.opt.splitright = true				-- force all vertical splits to go to the right of current window
 vim.opt.swapfile = false				-- creates a swapfile
 vim.opt.termguicolors = true				-- set term gui colors (most terminals support this)
-vim.opt.timeoutlen = 666666			-- time to wait for a mapped sequence to complete (in milliseconds)
+-- 300ms: multi-key Emacs chords (C-SPC C-SPC, C-x C-w, M-g M-g, C-x r ...)
+-- must not hang waiting for the next key. 666666 (~11 min) broke every
+-- sequence after its prefix. See emacsification.md rule #9.
+vim.opt.timeoutlen = 300			-- time to wait for a mapped sequence to complete (in milliseconds)
 vim.opt.undofile = true					-- enable persistent undo
 vim.opt.updatetime = 100				-- faster completion (4000ms default)
 vim.opt.writebackup = false				-- if a file is being edited by another program (or was written to file while editing with another program), it is not allowed to be edited

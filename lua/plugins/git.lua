@@ -156,16 +156,7 @@ return {
           -- Git related plugins
           "tpope/vim-fugitive",
           "tpope/vim-rhubarb",
-
-          -- not git, but it's okay
-          {
-            "mbbill/undotree",
-            keys = {
-              {
-                "<leader>GU",
-                ":UndotreeToggle<CR>",
-                desc = "Toggle UndoTree",
-              },
-            },
-          },
+          -- NOTE: mbbill/undotree removed (emacsification). It is a normal-mode
+          -- TUI panel that fights the insert-first modeless design. The undo
+          -- TREE is now browsed via Snacks.picker.undo() (<leader>su).
         }

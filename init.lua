@@ -38,6 +38,29 @@ if vim.env.python3_host_prog then
     vim.g.python3_host_prog = vim.env.python3_host_prog
 end
 
+-- =============================================================================
+--  EMACSIFICATION: insert-first / modeless architecture
+--
+--  Neovim is started in INSERT mode and expected to stay there; bare keys
+--  self-insert (Emacs behaviour) and all Emacs chords work in every mode via
+--  EMACS_MODES.  See emacsification.md.
+-- =============================================================================
+local function enter_insert()
+    -- Don't force insert for non-editable buffers or while a cmdline/filter is
+    -- active (avoids fighting pickers/terminals that manage their own mode).
+    if vim.fn.mode() == "c" or vim.bo.buftype ~= "" then
+        return
+    end
+    vim.cmd("startinsert")
+end
+
+vim.api.nvim_create_autocmd("VimEnter", {
+    callback = function()
+        -- defer one tick so plugins/UI have settled before entering insert.
+        vim.schedule(enter_insert)
+    end,
+})
+
 -- require("core.mason-path")
 -- require("core.lsp")
 -- require("config.mason-verify")

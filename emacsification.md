@@ -105,6 +105,66 @@ local EMACS_MODES = { "n", "v", "x", "s", "o", "i", "c", "t" }
 | `C-x <right>` | next buffer | `map(EMACS_MODES, "<C-x><right>", M.next_buffer, { desc = "emacs-native", silent = true })` |
 | `C-x SPC` | blockwise/rectangle selection | `map(EMACS_MODES, "<C-x><Space>", M.visual_block_mode, { desc = "emacs-native", silent = true })` |
 
+### Table 1c — Emacs mark & kill-ring (PENDING implementation)
+
+> [!WARNING]
+> **These bindings are NOT yet decided.** The cells are deliberately left as
+> *pending* so the implementation of each can be discussed and agreed before
+> anything is written. Emacs mark/kill-ring semantics do not map 1:1 onto
+> Neovim (which has no mark ring, no *active* mark, and no kill ring), so every
+> row needs a design decision and likely a helper in `reusable_functions.lua`.
+>
+> Emacs concepts these rely on (see notes §below):
+> - **The mark** is a single buffer position, separate from point, which can be
+>   *active* (region highlighted) or *deactivated*.
+> - **The kill ring** is a global, multi-entry clipboard history (`C-w`/`M-w`
+>   push onto it; `C-y` yanks the most recent; `M-y` cycles older entries).
+> - **The mark ring** is a per-buffer ring of past mark positions; *global mark*
+>   ring is across buffers.
+
+| emacs-keybind | action | nvim-keybind |
+| :--- | :--- | :--- |
+| `C-SPC` / `C-@` | set mark (activate region) | *pending — no nvim active-mark concept; likely custom mark + visual* |
+| `C-g` | cancel selection / deactivate mark | *pending* |
+| `C-x C-x` | exchange point and mark | *pending* |
+| `C-w` | kill region (cut) | *pending — verify vs nvim native `C-w` (delete word / window prefix)* |
+| `M-w` | copy region (kill-ring save) | *pending — COLLIDES with `<M-w>` = smart-other-window in keymaps.lua* |
+| `C-y` | paste (yank) | *pending — maps to kill-ring yank, not vim `p`/`P`* |
+| `M-@` | mark word | *pending* |
+| `C-M-@` | mark S-expression | *pending — treesitter textobject candidate* |
+| `M-h` | mark paragraph | *pending* |
+| `C-M-h` | mark defun (function) | *pending — treesitter function textobject candidate* |
+| `C-x C-p` | mark page | *pending* |
+| `C-x h` | mark whole buffer | `map(EMACS_MODES, "<C-x>h", M.mark_whole_buffer, { desc = "emacs-native", silent = true })` (already in Table 1b) |
+| `C-SPC C-SPC` | set deactivated mark (push mark, no activate) | *pending* |
+| `C-u C-SPC` | jump to previous mark (mark ring) | *pending — needs a per-buffer mark ring* |
+| `C-x C-SPC` | jump to previous global mark | *pending — needs a global mark ring* |
+
+#### Notes (Table 1c)
+- **Existing nvim infrastructure** we can build on:
+  - `statuscolumn.set_mark()` / `M.jump_to_mark(mode)` already implement named
+    (a-z/A-Z) marks with a recency list and a gutter display
+    (`config/statuscolumn.lua`). These are *named* marks, NOT the Emacs
+    anonymous "the mark".
+  - `config.jumplist.lua` is a custom global jump ring — a possible basis for a
+    **mark ring**, but it is jump-history, not mark-history.
+  - `yanky.nvim` is installed (`lua/plugins/yanky-nvim.lua`) — it provides a
+    **yank history / ring**, the natural backend for the **kill ring** (`C-w`,
+    `M-w`, `C-y`, `M-y`).
+- **Key Hyprland check:** `C-w` and `M-w`/`C-y` etc. must be verified against
+  the post-migration Hyprland binds (only `ALT+Tab`, `SUPER+F/P/N` remain), so
+  these are free at the WM layer. (`M-w` is free in Hyprland but currently
+  used by nvim's smart-other-window.)
+- **`C-w` caveat:** in nvim, `C-w` is the window-command prefix and also
+  `delete-word` in insert mode. Emacs `C-w` = kill region. This is a real
+  conflict to resolve.
+- **`M-w` caveat:** currently bound to `M.smart_other_window`. Per the
+  "Emacs always wins" rule, `M-w` = copy region; smart-other-window must move.
+- **Mark vs region model:** Emacs keeps a persistent *mark* with point; nvim's
+  visual selection is transient. A faithful port likely needs a custom mark
+  module (store lnum/col, expose activate/deactivate/exchange) rather than
+  abusing visual mode.
+
 ### Disabled / reloc-  Vim binds (bind to `disable_keybind`, `desc = "custom"`)
 
 | old vim bind | action | nvim-keybind |

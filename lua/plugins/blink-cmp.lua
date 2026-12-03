@@ -1,6 +1,10 @@
 return {
   {
     "saghen/blink.cmp",
+    -- EMACSIFICATION: DISABLED. Its super-tab preset binds <C-n>/<C-p> to
+    -- select completion items, hijacking Emacs next/previous-line. Re-enable
+    -- later with a non-conflicting keymap (see TODO.md #9).
+    enabled = false,
     dependencies = {
       "rafamadriz/friendly-snippets",
       -- Add the copilot source

@@ -284,11 +284,21 @@ local BM = require("config.bookmarks")
 -- Snacks.bufdelete handles terminals + last-window cases cleanly.
 local function kill_current_buffer()
   local bufnr = vim.api.nvim_get_current_buf()
-  local ok = pcall(function()
+  -- Snacks.bufdelete fails on UNNAMED buffers (E32: No file name) and the old
+  -- pcall swallowed it, so C-x k silently did nothing. Unnamed/terminal
+  -- buffers go straight to nvim_buf_delete; named files keep Snacks' handling.
+  if vim.api.nvim_buf_get_name(bufnr) == "" or vim.bo[bufnr].buftype ~= "" then
+    local ok, err = pcall(vim.api.nvim_buf_delete, bufnr, { force = true })
+    if not ok then
+      vim.notify("kill buffer failed: " .. tostring(err), vim.log.levels.ERROR)
+    end
+    return
+  end
+  local ok, err = pcall(function()
     require("snacks").bufdelete({ buf = bufnr })
   end)
   if not ok then
-    pcall(vim.api.nvim_buf_delete, bufnr, { force = true })
+    vim.notify("kill buffer failed: " .. tostring(err), vim.log.levels.ERROR)
   end
 end
 map(EMACS_MODES, "<C-x>k", kill_current_buffer, { desc = "emacs-native", silent = true })

@@ -372,3 +372,17 @@ designed and tested separately:
 - `+` / `-` / `=` / `_` — pane resize
 - `YY` — yank the `{ … }` block
 - `j` / `k` — visual-line-aware up/down (`C-n`/`C-p` cover movement)
+
+## 9. Completion (blink.cmp) — disabled, re-enable manually
+
+**Status:** `saghen/blink.cmp` is DISABLED (`enabled = false` in
+`lua/plugins/blink-cmp.lua`). Its `super-tab` keymap binds `<C-n>`/`<C-p>` to
+select completion items, which hijacks Emacs next/previous-line.
+
+**When re-enabling (manual, deferred):**
+- Remove `enabled = false`.
+- Change the keymap preset so it does NOT use `<C-n>`/`<C-p>`
+  (e.g. `keymap = { preset = "default" }` plus a custom map on a non-conflicting
+  chord, or `<Tab>`/`<S-Tab>` only).
+- Keep Copilot's `panel` behaviour; the copilot source stays in `sources`.
+- Verify `C-n`/`C-p` still move the cursor from insert afterwards.

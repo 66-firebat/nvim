@@ -365,3 +365,7 @@ end
 
 -- Add 'S' to shortmess to hide the [1/x] search index
 vim.opt.shortmess:append("S")
+-- Add 'I' to shortmess to suppress the NVIM v0.x intro/splash screen shown when
+-- nvim starts with no file (see :help intro). The shared-server attach path
+-- otherwise paints it before the terminal is ready.
+vim.opt.shortmess:append("I")

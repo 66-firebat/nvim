@@ -553,40 +553,94 @@ api.nvim_create_autocmd("ModeChanged", {
 })
 
 -- =============================================================================
---  EMACSIFICATION: return to INSERT mode after a popup/float closes
+--  DeModeification — get around the concept of modes.
 --
---  Modeless contract (emacsification.md rule #8): plugins that drop into normal
---  mode (pickers, oil, trouble, git, etc. — all of which render in a floating
---  window) must hand focus back in INSERT mode. We detect a FLOATING window
---  closing and, if we land in a normal editable buffer (not a terminal/other
---  special buftype), re-enter insert. This covers Snacks pickers, oil, trouble,
---  and any other float-based UI without touching each plugin's on_close.
+--  Modeless contract: the user never has to think about or be forced into a
+--  mode. Each buffer REMEMBERS the mode it was last in, and whenever we land
+--  in a buffer (switching buffers, leaving a float/picker, etc.) we restore
+--  THAT buffer's own mode:
+--    * editable buffer last in insert   -> insert
+--    * terminal buffer last in job mode -> terminal-job
+--    * no record yet                    -> insert (the modeless default)
+--  We never force insert over a buffer that was deliberately in something else.
+--
+--  Pieces:
+--    1. ModeChanged records the current buffer's mode (insert / terminal-job).
+--       Normal mode is NOT recorded: it is transient (pickers, <Esc> from a
+--       plugin) and must not become the buffer's remembered mode.
+--    2. BufEnter / WinEnter restores the entered buffer's remembered mode.
+--    3. WinClosed (floats: pickers, oil, trouble) restores the landing buffer's
+--       remembered mode, so closing an overlay never leaves you in normal mode.
 -- =============================================================================
+local DM = api.nvim_create_augroup("DeModeification", { clear = true })
+
+-- bufnr -> "i" (insert) or "t" (terminal-job). Normal mode is intentionally absent.
+local remembered_mode = {}
+
+local function is_editable(buf)
+  return vim.bo[buf].buftype == "" and vim.bo[buf].modifiable
+end
+
+-- Record the mode of the buffer we are currently in, when it is a mode we
+-- want to remember (insert or terminal-job).
+api.nvim_create_autocmd("ModeChanged", {
+  group = DM,
+  callback = function()
+    local buf = api.nvim_get_current_buf()
+    local m = vim.fn.mode()
+    if m == "i" or m == "R" then
+      remembered_mode[buf] = "i"
+    elseif m == "t" then
+      remembered_mode[buf] = "t"
+    end
+  end,
+})
+
+-- Restore the buffer's remembered mode (no record => insert for editable).
+local function restore_mode(buf)
+  if vim.fn.mode() == "c" or vim.v.exiting ~= "" then
+    return
+  end
+  local want = remembered_mode[buf]
+  if want == nil then
+    want = is_editable(buf) and "i" or nil
+  end
+  if want == "i" and is_editable(buf) and vim.fn.mode() ~= "i" then
+    vim.cmd("startinsert")
+  elseif want == "t" and vim.bo[buf].buftype == "terminal" and vim.fn.mode() ~= "t" then
+    vim.cmd("startinsert") -- startinsert in a terminal buffer enters terminal-job
+  end
+end
+
+-- Entering a buffer/window restores that buffer's own mode.
+api.nvim_create_autocmd({ "BufEnter", "WinEnter" }, {
+  group = DM,
+  callback = function(ev)
+    vim.schedule(function()
+      if api.nvim_get_current_buf() == ev.buf then
+        restore_mode(ev.buf)
+      end
+    end)
+  end,
+})
+
+-- Closing a float (picker/oil/trouble) restores the landing buffer's own mode.
 api.nvim_create_autocmd("WinClosed", {
-  group = api.nvim_create_augroup("EmacsInsertReturn", { clear = true }),
+  group = DM,
   callback = function(ev)
     local winid = tonumber(ev.match)
     if not winid then
       return
     end
     local ok, cfg = pcall(api.nvim_win_get_config, winid)
-    local was_float = ok and cfg.relative ~= ""
-    if not was_float then
+    if not (ok and cfg.relative ~= "") then
       return
     end
-    -- Defer: by the time this runs, focus has moved to the landing window.
     vim.schedule(function()
       if vim.v.exiting ~= "" then
         return
       end
-      local buf = api.nvim_get_current_buf()
-      -- Only for ordinary editable buffers (not terminals/help/etc.).
-      if vim.bo[buf].buftype ~= "" or not vim.bo[buf].modifiable then
-        return
-      end
-      if vim.fn.mode() ~= "i" and vim.fn.mode() ~= "c" then
-        vim.cmd("startinsert")
-      end
+      restore_mode(api.nvim_get_current_buf())
     end)
   end,
 })

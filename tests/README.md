@@ -85,8 +85,8 @@ emacsification work is complete:
       or `M-x` command history), then close it (`Esc` / a selection). Confirm
       you are returned to **INSERT mode** and can type immediately.
       *Why manual:* Snacks pickers do not render under `--headless`, so the
-      `EmacsInsertReturn` (`WinClosed`) autocmd path can't be exercised in CI.
-      (The autocmd itself is verified with a synthetic float in the test run.)
+      `DeModeification` (`WinClosed`) autocmd path can't be exercised in CI.
+      (The float-close path is smoke-tested with a synthetic float; the mode-restore result must be confirmed by hand.)
 - [ ] **Picker list navigation.** In a picker, confirm plain characters filter
       the list, and `C-n` / `C-p` move the selection down / up (Snacks maps
       these itself in insert mode).
@@ -102,3 +102,17 @@ emacsification work is complete:
       After reloading Hyprland: `ALT+Tab` opens spinner6 and hold-ALT commits;
       `SUPER+F` (spinner6-pair), `SUPER+P` (screenshot), `SUPER+C` (clipboard),
       `SUPER+N` (monitor cycle) act as specified; nothing else is bound.
+
+### DeModeification (mode restore) — manual checks
+
+The `DeModeification` autocmd restores each buffer's own remembered mode. It
+cannot be confirmed headlessly, so check these by hand:
+
+- [ ] **Float close, no normal flash.** Open the picker (`M-i`), press `C-g`. You
+      land back in insert with no visible normal-mode frame.
+- [ ] **Buffer switch keeps mode.** In insert in file A, switch to file B via the
+      buffer picker. You are in insert in B. Type a letter: it self-inserts.
+- [ ] **Terminal buffer stays terminal.** Switch to a terminal buffer, then back
+      to a file, then back to the terminal. The terminal re-enters terminal-job
+      mode; the file re-enters insert.
+- [ ] **Esc inside a picker is inert** (no close, no normal drop).

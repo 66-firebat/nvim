@@ -74,7 +74,7 @@ different agent (nvim config vs. Hyprland config).
 > 8. **Plugins that enter normal mode** (pickers, oil, trouble, git, terminal,
 >    etc.) must return the user to **insert mode** when they close/exit, so the
 >    modeless contract is preserved. IMPLEMENTED via a `WinClosed` autocmd in
->    `config/autocmds.lua` (`EmacsInsertReturn`): when a FLOATING window closes
+>    `config/autocmds.lua` (`DeModeification`, formerly `EmacsInsertReturn`): when a FLOATING window closes
 >    and we land in a normal editable buffer, re-enter insert. This covers all
 >    float-based UIs (Snacks, oil, trouble) without per-plugin hooks. (Verified
 >    with a synthetic float; Snacks pickers don't render headless.)

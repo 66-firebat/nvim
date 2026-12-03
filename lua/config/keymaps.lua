@@ -156,6 +156,24 @@ end, { desc = "Jump to mark line start" })
 --    C-c C-k  -> CHAR mode  : keys go straight to the shell (terminal-job, `t`).
 -- =============================================================================
 vim.keymap.set("t", "<C-c><C-j>", [[<C-\><C-N>]], { desc = "emacs-native: term line mode", silent = true })
+-- LINE mode (terminal-normal) Emacs motions: PLAIN normal motions that keep you
+-- in line mode. Buffer-local to terminals (TermOpen). No one-shot return here:
+-- the cursor should stay in line mode until C-c C-k.
+local LINE_MOTIONS = {
+  ["<C-n>"] = "j", ["<C-p>"] = "k", ["<C-f>"] = "l", ["<C-b>"] = "h",
+  ["<M-f>"] = "w", ["<M-b>"] = "b",
+}
+vim.api.nvim_create_autocmd("TermOpen", {
+  group = vim.api.nvim_create_augroup("TermLineMotions", { clear = true }),
+  callback = function(ev)
+    for lhs, motion in pairs(LINE_MOTIONS) do
+      vim.keymap.set("n", lhs, motion, {
+        buffer = ev.buf, remap = false, silent = true, desc = "emacs-native: line-mode motion",
+      })
+    end
+  end,
+})
+
 -- Char-mode key must be BUFFER-LOCAL to each terminal, so set it on TermOpen
 -- (a top-level buffer=true map would only attach to the current scratch buffer).
 vim.api.nvim_create_autocmd("TermOpen", {

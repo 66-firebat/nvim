@@ -168,6 +168,7 @@ local EMACS_MODES = { "n", "v", "x", "s", "o", "i", "c", "t" }
 | `C-x b` | switch to previous buffer | `map(EMACS_MODES, "<C-x>b", M.switch_to_prev_buffer, { desc = "emacs-native", silent = true })` |
 | `C-x o` | switch to other window | `map(EMACS_MODES, "<C-x>o", M.smart_other_window, { desc = "emacs-native", silent = true })` |
 | `C-x C-b` | switch to buffer (MRU picker) | `map(EMACS_MODES, "<C-x><C-b>", function() require("config.mru").pick_buffers() end, { desc = "emacs-native", silent = true })` |
+| `C-x d` | dired analogue: file explorer at current buffer's directory (was `<leader>e`) | `map(EMACS_MODES, "<C-x>d", function() ... Snacks.explorer({ cwd = vim.b.osc7_dir }) ... end, { desc = "emacs-native", silent = true })` |
 | `C-x C-w` | write CWD to state file | `map(EMACS_MODES, "<C-x><C-w>", M.write_cwd, { desc = "emacs-native", silent = true })` |
 | `C-x h` | select all (mark whole buffer) | `map(EMACS_MODES, "<C-x>h", M.mark_whole_buffer, { desc = "emacs-native", silent = true })` |
 | `C-x <right>` | next buffer | `map(EMACS_MODES, "<C-x><right>", M.next_buffer, { desc = "emacs-native", silent = true })` |

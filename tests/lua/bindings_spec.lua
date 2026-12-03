@@ -76,6 +76,7 @@ return {
     expect_map("C-x o other window", "<C-x>o"),
     expect_map("C-x C-b buffer picker", "<C-x><C-b>"),
     expect_map("C-x C-w write cwd", "<C-x><C-w>"),
+    expect_map("C-x d explorer (dired)", "<C-x>d"),
     expect_map("C-x h mark whole buffer", "<C-x>h"),
     expect_map("C-x <right> next buffer", "<C-x><right>"),
     expect_map("C-x SPC block visual", "<C-x><Space>"),

@@ -507,21 +507,7 @@ return {
       end,
       desc = "Search Notifications",
     },
-    {
-      "<leader>e",
-      function()
-        -- Root the explorer at the CURRENT buffer's own shell directory (OSC 7,
-        -- stored per buffer in vim.b.osc7_dir), not the editor-global cwd.
-        -- Falls back to the global cwd for ordinary file buffers.
-        local dir = vim.b.osc7_dir
-        if dir and dir ~= "" and vim.fn.isdirectory(dir) == 1 then
-          Snacks.explorer({ cwd = dir })
-        else
-          Snacks.explorer()
-        end
-      end,
-      desc = "Explorer",
-    },
+    -- Explorer: bound to C-x d in keymaps.lua (emacs dired analogue).
     -- Buffer picker: now bound to <M-i> in keymaps.lua (so it also works in
     -- terminal mode).  Not defined here to avoid a duplicate mapping.
     {

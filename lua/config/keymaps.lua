@@ -335,6 +335,16 @@ map(EMACS_MODES, "<C-;>", function() require("config.statuscolumn").jump() end, 
 -- -----------------------------------------------------------------------------
 --  Table 1b — C-x prefix
 -- -----------------------------------------------------------------------------
+-- C-x d = dired analogue: Snacks explorer rooted at the current buffer's own
+-- shell directory (OSC 7 -> vim.b.osc7_dir), falling back to the global cwd.
+map(EMACS_MODES, "<C-x>d", function()
+  local dir = vim.b.osc7_dir
+  if dir and dir ~= "" and vim.fn.isdirectory(dir) == 1 then
+    Snacks.explorer({ cwd = dir })
+  else
+    Snacks.explorer()
+  end
+end, { desc = "emacs-native", silent = true })
 map(EMACS_MODES, "<C-x>b", M.switch_to_prev_buffer, { desc = "emacs-native", silent = true })
 map(EMACS_MODES, "<C-x>o", M.smart_other_window, { desc = "emacs-native", silent = true })
 map(EMACS_MODES, "<C-x><C-b>", function() require("config.mru").pick_buffers() end, { desc = "emacs-native", silent = true })

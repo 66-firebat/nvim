@@ -357,3 +357,18 @@ STOP key itself and disables `q`/`@`.
 - `C-x e` → replay via `nvim_feedkeys(concat(keys))`.
 - Handle `<Esc>`/cancel, nested/aborted recording, and multi-line replay.
 - Deferred until after the core Emacs keybind connect-everything step.
+
+## 8. Emacs bindings for the removed bare-key normal-mode maps
+
+These were removed (modeless rule: plain letters must self-insert, so
+normal-only bare keys could not stay). Each needs its own Emacs-style chord
+designed and tested separately:
+
+- `s` — search buffer lines (currently reachable only via `C-M-s`)
+- `S` — ripgrep the project
+- `X` — split line at cursor
+- `n` / `N` — search next/prev, re-centred
+- `*` / `#` / `g*` / `g#` — word search, re-centred
+- `+` / `-` / `=` / `_` — pane resize
+- `YY` — yank the `{ … }` block
+- `j` / `k` — visual-line-aware up/down (`C-n`/`C-p` cover movement)

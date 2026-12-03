@@ -33,10 +33,6 @@ vim.keymap.set({ "n", "x", "o" }, "t", "f", { remap = false, desc = "Built-in fo
 -- 'T' will perform the BUILT-IN 'F' behavior
 vim.keymap.set({ "n", "x", "o" }, "T", "F", { remap = false, desc = "Built-in backward search" })
 
--- Remap for dealing with visual line wraps
-map("n", "k", "v:count == 0 ? 'gk' : 'k'", { expr = true })
-map("n", "j", "v:count == 0 ? 'gj' : 'j'", { expr = true })
-
 -- better indenting
 map("v", "<", "<gv")
 map("v", ">", ">gv")
@@ -45,28 +41,9 @@ map("v", ">", ">gv")
 map("v", "p", '"_dp')
 map("v", "P", '"_dP')
 
--- copy everything between { and } including the brackets
-map("n", "YY", "va{Vy", opts)
-
 -- Move to start/end of line
 map({ "n", "x", "o" }, "H", "^", opts)
 map({ "n", "x", "o" }, "L", "g_", opts)
-
--- Panes resizing
-map("n", "+", ":vertical resize +5<CR>")
-map("n", "_", ":vertical resize -5<CR>")
-map("n", "=", ":resize +5<CR>")
-map("n", "-", ":resize -5<CR>")
-
-map("n", "n", "nzz", opts)
-map("n", "N", "Nzz", opts)
-map("n", "*", "*zzv", opts)
-map("n", "#", "#zzv", opts)
-map("n", "g*", "g*zz", opts)
-map("n", "g#", "g#zz", opts)
-
--- Split line with X
-map("n", "X", ":keeppatterns substitute/\\s*\\%#\\s*/\\r/e <bar> normal! ==^<cr>", { silent = true })
 
 -- Select all
 -- NOTE (emacsification): <C-a> is now Emacs beginning-of-line; select-all
@@ -111,11 +88,6 @@ map("n", "<leader>rr", "<Plug>SlimeMotionSend}}", {
 --   terminal buffer -> cd's that terminal's shell
 --   anything else   -> opens oil at the chosen directory
 map("n", "<M-z>", M.zoxide_travel, { desc = "Zoxide travel" })
-
--- `s` -> fuzzy search the current buffer's lines (Emacs `s` / consult-line).
-map("n", "s", M.search_line_jump, { desc = "Search buffer lines" })
--- `S` -> ripgrep the project (Emacs `S` / consult-ripgrep).
-map("n", "S", M.search_ripgrep_jump, { desc = "Ripgrep project" })
 
 -- Open a terminal from the current Oil directory (oil buffer only)
 map("n", "<leader>cd", M.oil_open_terminal, { desc = "[oil]: open terminal in current directory" })

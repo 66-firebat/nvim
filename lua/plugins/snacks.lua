@@ -153,6 +153,26 @@ return {
           style = "syntax",
         },
       },
+      -- EMACSIFICATION (modeless pickers): the ONLY way to dismiss a picker is
+      -- `C-g` (Emacs keyboard-quit). `Esc` is INERT (does not close, does not
+      -- drop to normal mode) so the modeless illusion never breaks.
+      win = {
+        -- NOTE: `false` in win.keys REMOVES the mapping (Snacks skips falsy specs),
+        -- which would fall back to native <Esc> -> normal mode. A no-op function
+        -- keeps the key bound but inert.
+        input = {
+          keys = {
+            ["<Esc>"] = { function() end, mode = { "i", "n" }, desc = "inert" },
+            ["<C-g>"] = { "cancel", mode = { "i", "n" } },
+          },
+        },
+        list = {
+          keys = {
+            ["<Esc>"] = { function() end, mode = "n", desc = "inert" },
+            ["<C-g>"] = "cancel",
+          },
+        },
+      },
       layout = {
         -- Stacked 50% picker at the bottom of the screen: list, preview, then the
         -- search bar at the bottom. Content flows top to bottom.

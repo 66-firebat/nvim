@@ -784,6 +784,13 @@ function M.pick_buffers()
           and preview_origin_win
           or vim.api.nvim_get_current_win()
         pcall(vim.api.nvim_win_set_buf, target, item.buf)
+        -- EMACSIFICATION: modeless contract — landing buffer must be INSERT.
+        pcall(vim.api.nvim_set_current_win, target)
+        vim.schedule(function()
+          if vim.bo[item.buf].buftype == "" and vim.bo[item.buf].modifiable then
+            vim.cmd("startinsert")
+          end
+        end)
       end
     end,
     win = {

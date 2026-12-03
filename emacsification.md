@@ -490,7 +490,7 @@ local EMACS_MODES = { "n", "v", "x", "s", "o", "i", "c", "t" }
 ## Directive 2 — Hyprland keybinds (`hyprland/keymaps.lua`)
 
 > [!IMPORTANT]
-> **Scope:** reduce the Hyprland config to **only the four binds below**, and
+> **Scope:** reduce the Hyprland config to **only the five binds below**, and
 > migrate the whole scheme from `ALT` to `SUPER`. **All other binds are
 > removed.** The ONE exception to the `SUPER` prefix is spinner6, which stays
 > on **`ALT+Tab`** (see rule 4).
@@ -498,10 +498,11 @@ local EMACS_MODES = { "n", "v", "x", "s", "o", "i", "c", "t" }
 > **Rules:**
 > 1. `mainMod = "SUPER"` (was `"ALT"`). Everything is `SUPER`-prefixed EXCEPT
 >    spinner6's open bind, which remains `ALT+Tab`.
-> 2. Keep **exactly** the four binds in Table 2. Delete/comment every other
+> 2. Keep **exactly** the five binds in Table 2. Delete/comment every other
 >    `hl.bind` in the file (terminal launch, darkwindow, float/expand, pin,
->    pseudo, focus, workspace switching/moving, clipboard, swapmaster, floaty,
->    hyprsphere, screenshots, recording, volume, mouse drag/resize, etc.).
+>    pseudo, focus, workspace switching/moving, swapmaster, floaty,
+>    hyprsphere, screenshots, recording, volume, mouse drag/resize, etc. —
+>    NOTE clipboard is now KEPT, see Table 2).
 > 3. Take the exact Lua from the `hyprland-lua` column. Reuse the existing
 >    `SPINNER6_QML` / `SPINNER6_QML_EARLY` local path variables already defined
 >    in the file.
@@ -512,7 +513,7 @@ local EMACS_MODES = { "n", "v", "x", "s", "o", "i", "c", "t" }
 > 5. The hyprsphere submap and its `SUPER+Tab` open bind are **removed**
 >    (hyprsphere is not in the keep list).
 
-### Table 2 — Hyprland keybinds (the only four)
+### Table 2 — Hyprland keybinds (the only five)
 
 | hyprland-keybind | action | hyprland-lua |
 | :--- | :--- | :--- |
@@ -520,6 +521,7 @@ local EMACS_MODES = { "n", "v", "x", "s", "o", "i", "c", "t" }
 | `SUPER+F` | spinner6-pair (pair current + previous window) | `hl.bind(mainMod .. " + F", function() hl.dispatch(hl.dsp.exec_cmd("qs ipc --path " .. SPINNER6_QML_EARLY .. " call spinner6 altf")) end)` |
 | `SUPER+P` | dms screen-capture toolbar | `hl.bind("SUPER + P", hl.dsp.exec_cmd("dms ipc call screenCaptureToolbar toggle"))` |
 | `SUPER+N` | cycle active window to next monitor | `hl.bind("SUPER + N", function() … move({ monitor = next_monitor }) … end)` |
+| `SUPER+C` | DMS clipboard utility | `hl.bind(mainMod .. " + c", hl.dsp.exec_cmd("dms ipc call clipboard toggle"))` |
 
 #### Notes (Directive 2)
 - The full `SUPER+N` monitor-cycle function body (monitor enumeration, wrap,

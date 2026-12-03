@@ -152,6 +152,25 @@ end, { desc = "Jump to mark line start" })
 -- NOTE (emacsification): terminal <C-l> below stays (terminal-local cursor
 -- right); the NORMAL/INSERT C-l binds further down were removed so C-l is
 -- Emacs recenter everywhere.
+-- TERMINAL-JOB mode: the shell owns the keyboard. Motion maps (M.motion) act on
+-- Neovim's buffer, which does nothing for a terminal, so C-n/C-p/C-f/C-b/... were
+-- silently dropped. Forward the real control/meta sequence to the shell instead.
+local function term_send(seq)
+  return function()
+    local chan = vim.bo.channel
+    if chan and chan > 0 then
+      vim.api.nvim_chan_send(chan, seq)
+    end
+  end
+end
+local TERM_FORWARD = {
+  ["<C-n>"] = "\14", ["<C-p>"] = "\16", ["<C-f>"] = "\6",  ["<C-b>"] = "\2",
+  ["<C-a>"] = "\1",  ["<C-e>"] = "\5",  ["<C-v>"] = "\22", ["<C-d>"] = "\4",
+  ["<M-f>"] = "\27f", ["<M-b>"] = "\27b", ["<M-d>"] = "\27d",
+}
+for lhs, seq in pairs(TERM_FORWARD) do
+  vim.keymap.set("t", lhs, term_send(seq), { desc = "emacs-native", silent = true })
+end
 vim.keymap.set("t", "<C-h>", function()
   vim.api.nvim_chan_send(vim.bo.channel, "\27[D")
 end, { desc = "Terminal cursor left" })

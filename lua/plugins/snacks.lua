@@ -145,6 +145,18 @@ return {
     -- table further down, next to `styles.notification` — Lua would otherwise
     -- let a duplicate `styles` key silently replace this one.)
     picker = {
+      -- EMACSIFICATION: pickers ALWAYS open in INSERT mode, regardless of the
+      -- mode of the window they were launched from (a terminal in normal mode
+      -- used to leak into the picker). Runs after the picker is shown, deferred
+      -- one tick so it wins over Snacks' own BufEnter startinsert.
+      on_show = function(picker)
+        vim.schedule(function()
+          if picker and picker.input and picker.input.win and picker.input.win:valid() then
+            picker.input.win:focus()
+            vim.cmd("startinsert!")
+          end
+        end)
+      end,
       -- Use plain Neovim diff syntax highlighting instead of snacks' "fancy"
       -- diff (which draws the ┌───┐ border boxes around hunks).  `syntax` shows
       -- just the diff content with built-in +/- highlighting, no decoration.

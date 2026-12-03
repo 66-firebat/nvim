@@ -59,18 +59,45 @@ Assertions available on `t`: `eq`, `neq`, `truthy`, `falsy`.
   exists.
 - **One case per behavior**, named after the Emacs chord/action it covers.
 
-## Current state (Phase 0 complete)
+## Current state
 
 | spec | what it covers | status |
 |---|---|---|
 | `ring_definition_spec.lua` | MRU pointer-ring framework (schema, dedupe, step, trim, persist) | ✅ green |
-| `mark_actions_spec.lua` | C-SPC/C-g/C-w/M-w/C-y actions | ✅ green |
+| `mark_actions_spec.lua` | C-SPC / C-g / C-w / M-w / C-y actions | ✅ green |
 | `mark_rings_spec.lua` | C-SPC C-SPC, C-u C-SPC walk, C-x C-x, C-x C-SPC | ✅ green |
-| `movement_spec.lua` | Table 1 motions, goto_line/goto_column | ✅ green |
+| `movement_spec.lua` | Table 1 motions, goto_line / goto_column | ✅ green |
 | `recenter_spec.lua` | C-l recenter cycle | ✅ green |
 | `bookmarks_spec.lua` | C-x r m/b/l bookmarks + JSON persistence | ✅ green |
-| `bindings_spec.lua` | **TDD gate** — every directive chord is mapped in `keymaps.lua` | 🔴 red until Phase 2 |
+| `count_prefix_spec.lua` | M-<digit> numeric prefix (digit_argument/take_count/motion) | ✅ green |
+| `bindings_spec.lua` | **TDD gate** — every directive chord is mapped in `keymaps.lua` | ✅ green (Phase 2) |
 
-`bindings_spec.lua` is intentionally failing: no binding counts as implemented
-until it is wired into `keymaps.lua` (directive rule #10). Each phase flips its
-cases green.
+The suite runs fully headless and asserts behavior, but a few things **cannot be
+tested headlessly** (see below) and must be checked by hand in an interactive
+Neovim.
+
+## Manual verification checklist (NOT covered by headless tests)
+
+These require a real, interactive Neovim run. Do them by hand after the
+emacsification work is complete:
+
+- [ ] **Snacks picker insert-return.** Open a picker (e.g. `M-i` buffer picker,
+      or `M-x` command history), then close it (`Esc` / a selection). Confirm
+      you are returned to **INSERT mode** and can type immediately.
+      *Why manual:* Snacks pickers do not render under `--headless`, so the
+      `EmacsInsertReturn` (`WinClosed`) autocmd path can't be exercised in CI.
+      (The autocmd itself is verified with a synthetic float in the test run.)
+- [ ] **Picker list navigation.** In a picker, confirm plain characters filter
+      the list, and `C-n` / `C-p` move the selection down / up (Snacks maps
+      these itself in insert mode).
+- [ ] **Terminal buffers.** Open a terminal; confirm `C-;` / `Esc` no longer
+      exit terminal mode (native `<C-\><C-n>` still does), and note whether the
+      cursor colour fails to restore on that path (known caveat).
+- [ ] **Modeless typing.** Start nvim and confirm you are in INSERT mode and
+      bare keys (`h`, `j`, `w`, …) self-insert, while Emacs chords drive
+      movement.
+- [ ] **M-<digit> prefix.** `M-3 M-f` moves three words; then a plain `M-f`
+      moves one (count was consumed).
+- [ ] **Hyprland binds (separate).** After the Hyprland config change: `ALT+Tab`
+      opens spinner6, hold-ALT commits; `SUPER+F/P/N` act as specified; nothing
+      else is bound.

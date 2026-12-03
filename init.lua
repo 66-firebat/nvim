@@ -46,9 +46,15 @@ end
 --  EMACS_MODES.  See emacsification.md.
 -- =============================================================================
 local function enter_insert()
-    -- Don't force insert for non-editable buffers or while a cmdline/filter is
-    -- active (avoids fighting pickers/terminals that manage their own mode).
-    if vim.fn.mode() == "c" or vim.bo.buftype ~= "" then
+    -- Don't force insert while a cmdline/filter is active (avoids fighting
+    -- pickers/terminals that manage their own mode).
+    if vim.fn.mode() == "c" then
+        return
+    end
+    -- Non-editable buffers (terminals, pickers) manage their own mode, EXCEPT
+    -- the Snacks dashboard: it is buftype=nofile, so the old guard skipped
+    -- insert and nvim started in normal mode. Allow it explicitly.
+    if vim.bo.buftype ~= "" and vim.bo.filetype ~= "snacks_dashboard" then
         return
     end
     vim.cmd("startinsert")
@@ -57,7 +63,15 @@ end
 vim.api.nvim_create_autocmd("VimEnter", {
     callback = function()
         -- defer one tick so plugins/UI have settled before entering insert.
-        vim.schedule(enter_insert)
+        vim.schedule(function()
+            -- No dashboard: a launch with no file arguments drops you into a
+            -- terminal (in cwd). Launches with files open those files normally.
+            if vim.fn.argc() == 0 and vim.api.nvim_buf_get_name(0) == "" then
+                require("config.reusable_functions").spawn_terminal()
+                return
+            end
+            enter_insert()
+        end)
     end,
 })
 

@@ -163,9 +163,17 @@ end, { desc = "Jump to mark line start" })
 -- =============================================================================
 
 -- Printable keys: a-z, A-Z, 0-9, and the symbols on a US keyboard.
+-- EXCLUDED: the terminal-normal MOTION keys (h j k l w b). Those must stay
+-- normal motions in terminal-normal; if they were typed into the shell, C-f/C-b/
+-- C-n/C-p (which land on l/h/j/k) would be swallowed. To type these letters
+-- press `i` first.
+local TERM_NORMAL_MOTION = { h = true, j = true, k = true, l = true, w = true, b = true }
 local PRINTABLE = {}
 for c = 32, 126 do
-  PRINTABLE[#PRINTABLE + 1] = string.char(c)
+  local ch = string.char(c)
+  if not TERM_NORMAL_MOTION[ch] then
+    PRINTABLE[#PRINTABLE + 1] = ch
+  end
 end
 
 --- In terminal-normal (buffer-local `n` in a terminal), map `lhs` to re-enter

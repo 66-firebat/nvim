@@ -1293,14 +1293,12 @@ end
 function M.motion(motion)
   return function()
     local n = M.take_count()
-    -- Modeless contract: motion bindings run from INSERT and must return to it.
-    -- Use normal! to perform the motion, then re-enter insert (unless the
-    -- buffer isn't editable, e.g. a terminal).
-    vim.cmd("stopinsert")
-    vim.cmd("normal! " .. n .. motion)
-    if vim.bo.modifiable and vim.bo.buftype == "" then
-      vim.cmd("startinsert")
-    end
+    -- Modeless: run the motion WITHOUT changing mode. nvim_win_call runs
+    -- `normal!` inside the current window, so we never stopinsert/startinsert
+    -- (the old pair flipped the user into normal mode on every C-n/C-p/...).
+    vim.api.nvim_win_call(0, function()
+      vim.cmd("normal! " .. n .. motion)
+    end)
   end
 end
 

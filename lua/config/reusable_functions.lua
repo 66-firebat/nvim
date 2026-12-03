@@ -1299,7 +1299,8 @@ function M.oneshot(motion)
   return function()
     local n = M.take_count()
     local lead = vim.fn.mode():sub(1, 1) == "t" and "<C-\\><C-O>" or "<C-O>"
-    return lead .. n .. motion
+    -- <expr> must return termcodes; "<C-O>"/"<C-\\>" notation is not typed otherwise.
+    return vim.api.nvim_replace_termcodes(lead .. n .. motion, true, false, true)
   end
 end
 

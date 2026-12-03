@@ -204,7 +204,9 @@ local TERM_MOVES = {
 }
 for lhs, motion in pairs(TERM_MOVES) do
   vim.keymap.set("t", lhs, function()
-    return [[<C-\\><C-N>]] .. motion
+    -- <expr> maps must return TERMCODES: "<C-\\><C-N>" is only translated
+    -- through nvim_replace_termcodes, otherwise it is typed literally.
+    return vim.api.nvim_replace_termcodes([[<C-\><C-N>]] .. motion, true, false, true)
   end, { desc = "emacs-native", expr = true, silent = true })
 end
 vim.keymap.set("t", "<C-h>", function()

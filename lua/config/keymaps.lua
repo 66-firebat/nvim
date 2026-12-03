@@ -282,20 +282,8 @@ local BM = require("config.bookmarks")
 
 -- Kill the current buffer — bound to C-x k (Emacs kill-buffer). Was M-k.
 -- Snacks.bufdelete handles terminals + last-window cases cleanly.
--- Kill the current buffer. This is the ORIGINAL M-k body, unchanged except for
--- the one unnamed-buffer fallback (Snacks.bufdelete raises E32 on those and the
--- pcall used to swallow it). C-x k invokes this exact same function.
-local function kill_current_buffer()
-  local bufnr = vim.api.nvim_get_current_buf()
-  -- Snacks.bufdelete handles terminals + last-window cases cleanly.
-  local ok = pcall(function()
-    require("snacks").bufdelete({ buf = bufnr })
-  end)
-  if not ok then
-    pcall(vim.api.nvim_buf_delete, bufnr, { force = true })
-  end
-end
-map(EMACS_MODES, "<C-x>k", kill_current_buffer, { desc = "emacs-native", silent = true })
+-- C-x k: kill current buffer (named function M.kill_buffer in reusable_functions.lua).
+map(EMACS_MODES, "<C-x>k", M.kill_buffer, { desc = "emacs-native", silent = true })
 
 -- M-k = Emacs kill-sentence (kills to end of sentence into the kill ring).
 map(EMACS_MODES, "<M-k>", MA.kill_sentence, { desc = "emacs-native" })

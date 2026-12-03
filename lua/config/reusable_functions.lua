@@ -1302,4 +1302,21 @@ function M.motion(motion)
   end
 end
 
+-- =============================================================================
+--  Kill buffer (C-x k)
+-- =============================================================================
+
+--- Kill the current buffer. Snacks.bufdelete handles terminals and
+--- last-window cases; if it raises (e.g. E32 on unnamed buffers) fall back to
+--- a forced nvim_buf_delete.
+function M.kill_buffer()
+  local bufnr = vim.api.nvim_get_current_buf()
+  local ok = pcall(function()
+    require("snacks").bufdelete({ buf = bufnr })
+  end)
+  if not ok then
+    pcall(vim.api.nvim_buf_delete, bufnr, { force = true })
+  end
+end
+
 return M

@@ -162,18 +162,11 @@ end, { desc = "Jump to mark line start" })
 --  ONE place.
 -- =============================================================================
 
--- Printable keys: a-z, A-Z, 0-9, and the symbols on a US keyboard.
--- EXCLUDED: the terminal-normal MOTION keys (h j k l w b). Those must stay
--- normal motions in terminal-normal; if they were typed into the shell, C-f/C-b/
--- C-n/C-p (which land on l/h/j/k) would be swallowed. To type these letters
--- press `i` first.
-local TERM_NORMAL_MOTION = { h = true, j = true, k = true, l = true, w = true, b = true }
+-- Printable keys: EVERY letter, digit, and symbol. Motions in terminal-normal
+-- use ARROW keys (not h/j/k/l), so letters always go to the shell.
 local PRINTABLE = {}
 for c = 32, 126 do
-  local ch = string.char(c)
-  if not TERM_NORMAL_MOTION[ch] then
-    PRINTABLE[#PRINTABLE + 1] = ch
-  end
+  PRINTABLE[#PRINTABLE + 1] = string.char(c)
 end
 
 --- In terminal-normal (buffer-local `n` in a terminal), map `lhs` to re-enter
@@ -206,9 +199,10 @@ vim.api.nvim_create_autocmd("TermOpen", {
 
 -- Terminal-job movement: leave to terminal-normal (<C-\\><C-N>), then perform
 -- the motion there. Stays in terminal-normal; a printable key returns to job mode.
+-- Motions are ARROW keys: not printable, so never swallowed by the printable map.
 local TERM_MOVES = {
-  ["<C-n>"] = "j", ["<C-p>"] = "k", ["<C-f>"] = "l", ["<C-b>"] = "h",
-  ["<M-f>"] = "w", ["<M-b>"] = "b",
+  ["<C-n>"] = "<Down>", ["<C-p>"] = "<Up>", ["<C-f>"] = "<Right>", ["<C-b>"] = "<Left>",
+  ["<M-f>"] = "<C-Right>", ["<M-b>"] = "<C-Left>",
 }
 for lhs, motion in pairs(TERM_MOVES) do
   vim.keymap.set("t", lhs, function()

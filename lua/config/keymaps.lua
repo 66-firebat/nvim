@@ -149,74 +149,27 @@ end, { desc = "Jump to mark line start" })
 -- NOTE (emacsification): <M-f> is now Emacs forward-word (Table 1). The old
 -- zoxide->oil pipe was removed from M-f; M-z (zoxide_travel) still covers it.
 
--- NOTE (emacsification): terminal <C-l> below stays (terminal-local cursor
--- right); the NORMAL/INSERT C-l binds further down were removed so C-l is
--- Emacs recenter everywhere.
 -- =============================================================================
---  Terminal-normal (`nt`) helpers
---
---  Movement keys in terminal-job mode enter terminal-normal and STAY there.
---  In terminal-normal, a PRINTABLE key (letter, digit, symbol) re-enters
---  terminal-job and is sent to the shell as that exact character.
---  Every bind goes through these helpers so the printable-key list lives in
---  ONE place.
+--  Terminal modes, as in Emacs `term` (explicit switching, no auto-return)
+--    C-c C-j  -> LINE mode  : buffer behaves like a normal buffer (terminal-normal,
+--                             `nt`). Motions move the cursor and you STAY there.
+--    C-c C-k  -> CHAR mode  : keys go straight to the shell (terminal-job, `t`).
 -- =============================================================================
-
--- Printable keys: EVERY letter, digit, and symbol. Motions in terminal-normal
--- use ARROW keys (not h/j/k/l), so letters always go to the shell.
-local PRINTABLE = {}
-for c = 32, 126 do
-  PRINTABLE[#PRINTABLE + 1] = string.char(c)
-end
-
---- In terminal-normal (buffer-local `n` in a terminal), map `lhs` to re-enter
---- terminal-job and send the key. `<` must be escaped so `<lt>` is typed.
-local function term_normal_key(lhs)
-  local rhs = (lhs == "<") and "<lt>" or lhs
-  -- Buffer-local to terminal buffers only, so it never shadows normal buffers.
-  vim.keymap.set("n", lhs, function()
-    vim.api.nvim_feedkeys("i" .. rhs, "n", false)
-  end, { buffer = true, desc = "terminal-normal: type into shell", silent = true })
-end
-
---- Apply term_normal_key to every printable key, in the CURRENT terminal buffer.
-local function term_normal_printables(bufnr)
-  vim.api.nvim_buf_call(bufnr, function()
-    for _, k in ipairs(PRINTABLE) do
-      term_normal_key(k)
-    end
-  end)
-end
-
--- Apply to every terminal buffer when it opens (buffer-local, not global).
+vim.keymap.set("t", "<C-c><C-j>", [[<C-\><C-N>]], { desc = "emacs-native: term line mode", silent = true })
+-- Char-mode key must be BUFFER-LOCAL to each terminal, so set it on TermOpen
+-- (a top-level buffer=true map would only attach to the current scratch buffer).
 vim.api.nvim_create_autocmd("TermOpen", {
-  group = vim.api.nvim_create_augroup("TermNormalPrintables", { clear = true }),
+  group = vim.api.nvim_create_augroup("TermCharModeKey", { clear = true }),
   callback = function(ev)
-    term_normal_printables(ev.buf)
+    vim.keymap.set("n", "<C-c><C-k>", "i", {
+      buffer = ev.buf, desc = "emacs-native: term char mode", silent = true,
+    })
   end,
 })
 
-
--- Terminal-job movement: leave to terminal-normal (<C-\\><C-N>), then perform
--- the motion there. Stays in terminal-normal; a printable key returns to job mode.
--- Motions are ARROW keys: not printable, so never swallowed by the printable map.
-local TERM_MOVES = {
-  ["<C-n>"] = "<Down>", ["<C-p>"] = "<Up>", ["<C-f>"] = "<Right>", ["<C-b>"] = "<Left>",
-  ["<M-f>"] = "<C-Right>", ["<M-b>"] = "<C-Left>",
-}
-for lhs, motion in pairs(TERM_MOVES) do
-  vim.keymap.set("t", lhs, function()
-    -- <expr> maps must return TERMCODES: "<C-\\><C-N>" is only translated
-    -- through nvim_replace_termcodes, otherwise it is typed literally.
-    return vim.api.nvim_replace_termcodes([[<C-\><C-N>]] .. motion, true, false, true)
-  end, { desc = "emacs-native", expr = true, silent = true })
-end
-vim.keymap.set("t", "<C-h>", function()
-  vim.api.nvim_chan_send(vim.bo.channel, "\27[D")
-end, { desc = "Terminal cursor left" })
-vim.keymap.set("t", "<C-l>", function()
-  vim.api.nvim_chan_send(vim.bo.channel, "\27[C")
-end, { desc = "Terminal cursor right" })
+-- NOTE (emacsification): terminal <C-l> below stays (terminal-local cursor
+-- right); the NORMAL/INSERT C-l binds further down were removed so C-l is
+-- Emacs recenter everywhere.
 -- NOTE (emacsification): all terminal-exit maps (t-mode <C-;> and <Esc> ->
 -- exit_terminal_mode) and the normal/insert <C-h>/<C-l> buffer-nav/cursor
 -- binds are REMOVED so C-; = statuscolumn jump and C-l = recenter everywhere.

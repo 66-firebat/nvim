@@ -98,6 +98,7 @@ emacsification work is complete:
       movement.
 - [ ] **M-<digit> prefix.** `M-3 M-f` moves three words; then a plain `M-f`
       moves one (count was consumed).
-- [ ] **Hyprland binds (separate).** After the Hyprland config change: `ALT+Tab`
-      opens spinner6, hold-ALT commits; `SUPER+F/P/N` act as specified; nothing
-      else is bound.
+- [ ] **Hyprland binds (separate repo `hyprland`, branch `emacsification`).**
+      After reloading Hyprland: `ALT+Tab` opens spinner6 and hold-ALT commits;
+      `SUPER+F` (spinner6-pair), `SUPER+P` (screenshot), `SUPER+C` (clipboard),
+      `SUPER+N` (monitor cycle) act as specified; nothing else is bound.

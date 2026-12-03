@@ -152,25 +152,6 @@ end, { desc = "Jump to mark line start" })
 -- NOTE (emacsification): terminal <C-l> below stays (terminal-local cursor
 -- right); the NORMAL/INSERT C-l binds further down were removed so C-l is
 -- Emacs recenter everywhere.
--- TERMINAL-JOB mode: the shell owns the keyboard. Motion maps (M.motion) act on
--- Neovim's buffer, which does nothing for a terminal, so C-n/C-p/C-f/C-b/... were
--- silently dropped. Forward the real control/meta sequence to the shell instead.
-local function term_send(seq)
-  return function()
-    local chan = vim.bo.channel
-    if chan and chan > 0 then
-      vim.api.nvim_chan_send(chan, seq)
-    end
-  end
-end
-local TERM_FORWARD = {
-  ["<C-n>"] = "\14", ["<C-p>"] = "\16", ["<C-f>"] = "\6",  ["<C-b>"] = "\2",
-  ["<C-a>"] = "\1",  ["<C-e>"] = "\5",  ["<C-v>"] = "\22", ["<C-d>"] = "\4",
-  ["<M-f>"] = "\27f", ["<M-b>"] = "\27b", ["<M-d>"] = "\27d",
-}
-for lhs, seq in pairs(TERM_FORWARD) do
-  vim.keymap.set("t", lhs, term_send(seq), { desc = "emacs-native", silent = true })
-end
 vim.keymap.set("t", "<C-h>", function()
   vim.api.nvim_chan_send(vim.bo.channel, "\27[D")
 end, { desc = "Terminal cursor left" })
@@ -310,24 +291,26 @@ map(EMACS_MODES, "<M-k>", MA.kill_sentence, { desc = "emacs-native" })
 -- -----------------------------------------------------------------------------
 --  Table 1 — movement
 -- -----------------------------------------------------------------------------
--- Count-aware motions: `M-3 M-f` moves 3 words. Each motion calls M.motion()
+-- Count-aware motions: `M-3 M-f` moves 3 words. Each bind calls M.oneshot(), which
+-- returns the mode's one-shot-normal key (<C-O> insert / <C-\\><C-O> terminal) so the
+-- caller's mode is preserved. ONE set of binds for every mode.
 -- which consumes the pending count (set by M-<digit>) and stays in insert mode.
-map(EMACS_MODES, "<C-f>", M.motion("l"), { desc = "emacs-native" })
-map(EMACS_MODES, "<C-b>", M.motion("h"), { desc = "emacs-native" })
-map(EMACS_MODES, "<C-n>", M.motion("j"), { desc = "emacs-native" })
-map(EMACS_MODES, "<C-p>", M.motion("k"), { desc = "emacs-native" })
+map(EMACS_MODES, "<C-f>", M.oneshot("l"), { desc = "emacs-native", expr = true })
+map(EMACS_MODES, "<C-b>", M.oneshot("h"), { desc = "emacs-native", expr = true })
+map(EMACS_MODES, "<C-n>", M.oneshot("j"), { desc = "emacs-native", expr = true })
+map(EMACS_MODES, "<C-p>", M.oneshot("k"), { desc = "emacs-native", expr = true })
 map(EMACS_MODES, "<C-a>", "<Home>", { desc = "emacs-native" })
 map(EMACS_MODES, "<C-e>", "<End>", { desc = "emacs-native" })
 map(EMACS_MODES, "<M-<>", "<Cmd>normal! gg<CR>", { desc = "emacs-native" })
 map(EMACS_MODES, "<M->>", "<Cmd>normal! G<CR>", { desc = "emacs-native" })
 map(EMACS_MODES, "<C-Home>", "<Cmd>normal! gg<CR>", { desc = "emacs-native" })
 map(EMACS_MODES, "<C-End>", "<Cmd>normal! G<CR>", { desc = "emacs-native" })
-map(EMACS_MODES, "<M-f>", M.motion("w"), { desc = "emacs-native" })
-map(EMACS_MODES, "<M-b>", M.motion("b"), { desc = "emacs-native" })
-map(EMACS_MODES, "<M-}>", M.motion("}"), { desc = "emacs-native" })
-map(EMACS_MODES, "<M-{>", M.motion("{"), { desc = "emacs-native" })
-map(EMACS_MODES, "<M-e>", M.motion("g)"), { desc = "emacs-native" })
-map(EMACS_MODES, "<M-a>", M.motion("g("), { desc = "emacs-native" })
+map(EMACS_MODES, "<M-f>", M.oneshot("w"), { desc = "emacs-native", expr = true })
+map(EMACS_MODES, "<M-b>", M.oneshot("b"), { desc = "emacs-native", expr = true })
+map(EMACS_MODES, "<M-}>", M.oneshot("}"), { desc = "emacs-native", expr = true })
+map(EMACS_MODES, "<M-{>", M.oneshot("{"), { desc = "emacs-native", expr = true })
+map(EMACS_MODES, "<M-e>", M.oneshot("g)"), { desc = "emacs-native", expr = true })
+map(EMACS_MODES, "<M-a>", M.oneshot("g("), { desc = "emacs-native", expr = true })
 map(EMACS_MODES, "<C-v>", "<C-d>", { desc = "emacs-native" })
 map(EMACS_MODES, "<M-v>", "<C-u>", { desc = "emacs-native" })
 

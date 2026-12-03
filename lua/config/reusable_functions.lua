@@ -1290,6 +1290,19 @@ end
 --- Used by the movement bindings so `M-3 M-f` moves 3 words.
 ---@param motion string a normal-mode motion WITHOUT count (e.g. "w")
 ---@return fun()
+--- One-shot normal command, then return to the CALLER'S mode. Single source of
+--- truth for every EMACS_MODES movement bind (modeless rule: one set of binds).
+---   insert   -> <C-O>  (i_CTRL-O: one command, back to insert)
+---   terminal -> <C-\\><C-O> (t_CTRL-\\_CTRL-O: one command, back to terminal)
+--- Returns an <expr> mapping string. The count is taken here and passed through.
+function M.oneshot(motion)
+  return function()
+    local n = M.take_count()
+    local lead = vim.fn.mode():sub(1, 1) == "t" and "<C-\\><C-O>" or "<C-O>"
+    return lead .. n .. motion
+  end
+end
+
 function M.motion(motion)
   return function()
     local n = M.take_count()

@@ -202,17 +202,6 @@ end, { desc = "Recent" })
 -- enable or you'll double-bind it.
 -- vim.keymap.set("i", "<M-CR>", function() vim.cmd("Copilot panel") end, { desc = "Copilot panel" })
 
--- Kill the current buffer (Alt-k) — works in normal AND terminal mode.
-map({ "n", "t" }, "<M-k>", function()
-  local bufnr = vim.api.nvim_get_current_buf()
-  -- Snacks.bufdelete handles terminals + last-window cases cleanly.
-  local ok = pcall(function()
-    require("snacks").bufdelete({ buf = bufnr })
-  end)
-  if not ok then
-    pcall(vim.api.nvim_buf_delete, bufnr, { force = true })
-  end
-end, { desc = "Kill current buffer" })
 
 -- NOTE (emacsification): <C-b> alternate-buffer REMOVED; C-b is Emacs
 -- backward-char. Alternate-buffer is available via C-x b (previous buffer).
@@ -290,6 +279,22 @@ local EMACS_MODES = { "n", "v", "x", "s", "o", "i", "c", "t" }
 
 local MA = require("config.mark_actions")
 local BM = require("config.bookmarks")
+
+-- Kill the current buffer — bound to C-x k (Emacs kill-buffer). Was M-k.
+-- Snacks.bufdelete handles terminals + last-window cases cleanly.
+local function kill_current_buffer()
+  local bufnr = vim.api.nvim_get_current_buf()
+  local ok = pcall(function()
+    require("snacks").bufdelete({ buf = bufnr })
+  end)
+  if not ok then
+    pcall(vim.api.nvim_buf_delete, bufnr, { force = true })
+  end
+end
+map(EMACS_MODES, "<C-x>k", kill_current_buffer, { desc = "emacs-native", silent = true })
+
+-- M-k = Emacs kill-sentence (kills to end of sentence into the kill ring).
+map(EMACS_MODES, "<M-k>", MA.kill_sentence, { desc = "emacs-native" })
 
 -- -----------------------------------------------------------------------------
 --  Table 1 — movement

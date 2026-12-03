@@ -169,6 +169,7 @@ local EMACS_MODES = { "n", "v", "x", "s", "o", "i", "c", "t" }
 | `C-x o` | switch to other window | `map(EMACS_MODES, "<C-x>o", M.smart_other_window, { desc = "emacs-native", silent = true })` |
 | `C-x C-b` | switch to buffer (MRU picker) | `map(EMACS_MODES, "<C-x><C-b>", function() require("config.mru").pick_buffers() end, { desc = "emacs-native", silent = true })` |
 | `C-x d` | dired analogue: file explorer at current buffer's directory (was `<leader>e`) | `map(EMACS_MODES, "<C-x>d", function() ... Snacks.explorer({ cwd = vim.b.osc7_dir }) ... end, { desc = "emacs-native", silent = true })` |
+| `C-x k` | kill current buffer (was `M-k`) | `map(EMACS_MODES, "<C-x>k", kill_current_buffer, { desc = "emacs-native", silent = true })` |
 | `C-x C-w` | write CWD to state file | `map(EMACS_MODES, "<C-x><C-w>", M.write_cwd, { desc = "emacs-native", silent = true })` |
 | `C-x h` | select all (mark whole buffer) | `map(EMACS_MODES, "<C-x>h", M.mark_whole_buffer, { desc = "emacs-native", silent = true })` |
 | `C-x <right>` | next buffer | `map(EMACS_MODES, "<C-x><right>", M.next_buffer, { desc = "emacs-native", silent = true })` |
@@ -249,6 +250,7 @@ local EMACS_MODES = { "n", "v", "x", "s", "o", "i", "c", "t" }
 | :--- | :--- | :--- |
 | `C-SPC` / `C-@` | set mark (activate region) | `map(EMACS_MODES, "<C-SPC>", MA.set_mark, { desc = "emacs-native" })` |
 | `C-g` | cancel selection / deactivate mark | `map(EMACS_MODES, "<C-g>", MA.deactivate_mark, { desc = "emacs-native" })` |
+| `M-k` | kill-sentence (point to end of sentence into kill ring) | `map(EMACS_MODES, "<M-k>", MA.kill_sentence, { desc = "emacs-native" })` |
 | `C-x C-x` | exchange point and mark | `map(EMACS_MODES, "<C-x><C-x>", MA.exchange_point_and_mark, { desc = "emacs-native" })` |
 | `C-w` | kill region (cut) | `map(EMACS_MODES, "<C-w>", MA.kill_region, { desc = "emacs-native" })` |
 | `M-w` | copy region (kill-ring save) | `map(EMACS_MODES, "<M-w>", MA.kill_ring_save, { desc = "emacs-native" })` |

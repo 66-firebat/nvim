@@ -374,6 +374,17 @@ function M.kill_region()
   vim.cmd("startinsert")
 end
 
+--- Kill from point to the end of the current sentence (Emacs `kill-sentence`,
+--- M-k). Yanks to the kill ring and deletes. Runs inside the window so the
+--- current mode (insert/terminal/normal) is left untouched (modeless rule).
+function M.kill_sentence()
+  vim.api.nvim_win_call(0, function()
+    -- `d)` deletes from the cursor up to (not including) the next sentence
+    -- start. At the very end of a sentence this is a no-op, matching Emacs.
+    vim.cmd("normal! d)")
+  end)
+end
+
 --- Save the active region to the kill ring WITHOUT deleting it.
 --- Emacs `kill-ring-save` (M-w).
 function M.kill_ring_save()

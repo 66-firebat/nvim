@@ -322,24 +322,31 @@ local BM = require("config.bookmarks")
 -- -----------------------------------------------------------------------------
 --  Table 1 — movement
 -- -----------------------------------------------------------------------------
-map(EMACS_MODES, "<C-f>", "<Right>", { desc = "emacs-native" })
-map(EMACS_MODES, "<C-b>", "<Left>", { desc = "emacs-native" })
-map(EMACS_MODES, "<C-n>", "<Down>", { desc = "emacs-native" })
-map(EMACS_MODES, "<C-p>", "<Up>", { desc = "emacs-native" })
+-- Count-aware motions: `M-3 M-f` moves 3 words. Each motion calls M.motion()
+-- which consumes the pending count (set by M-<digit>) and stays in insert mode.
+map(EMACS_MODES, "<C-f>", M.motion("l"), { desc = "emacs-native" })
+map(EMACS_MODES, "<C-b>", M.motion("h"), { desc = "emacs-native" })
+map(EMACS_MODES, "<C-n>", M.motion("j"), { desc = "emacs-native" })
+map(EMACS_MODES, "<C-p>", M.motion("k"), { desc = "emacs-native" })
 map(EMACS_MODES, "<C-a>", "<Home>", { desc = "emacs-native" })
 map(EMACS_MODES, "<C-e>", "<End>", { desc = "emacs-native" })
 map(EMACS_MODES, "<M-<>", "<Cmd>normal! gg<CR>", { desc = "emacs-native" })
 map(EMACS_MODES, "<M->>", "<Cmd>normal! G<CR>", { desc = "emacs-native" })
 map(EMACS_MODES, "<C-Home>", "<Cmd>normal! gg<CR>", { desc = "emacs-native" })
 map(EMACS_MODES, "<C-End>", "<Cmd>normal! G<CR>", { desc = "emacs-native" })
-map(EMACS_MODES, "<M-f>", "<Cmd>normal! w<CR>", { desc = "emacs-native" })
-map(EMACS_MODES, "<M-b>", "<Cmd>normal! b<CR>", { desc = "emacs-native" })
-map(EMACS_MODES, "<M-}>", "<Cmd>normal! }<CR>", { desc = "emacs-native" })
-map(EMACS_MODES, "<M-{>", "<Cmd>normal! {<CR>", { desc = "emacs-native" })
-map(EMACS_MODES, "<M-e>", "<Cmd>normal! g)<CR>", { desc = "emacs-native" })
-map(EMACS_MODES, "<M-a>", "<Cmd>normal! g(<CR>", { desc = "emacs-native" })
+map(EMACS_MODES, "<M-f>", M.motion("w"), { desc = "emacs-native" })
+map(EMACS_MODES, "<M-b>", M.motion("b"), { desc = "emacs-native" })
+map(EMACS_MODES, "<M-}>", M.motion("}"), { desc = "emacs-native" })
+map(EMACS_MODES, "<M-{>", M.motion("{"), { desc = "emacs-native" })
+map(EMACS_MODES, "<M-e>", M.motion("g)"), { desc = "emacs-native" })
+map(EMACS_MODES, "<M-a>", M.motion("g("), { desc = "emacs-native" })
 map(EMACS_MODES, "<C-v>", "<C-d>", { desc = "emacs-native" })
 map(EMACS_MODES, "<M-v>", "<C-u>", { desc = "emacs-native" })
+
+-- M-<digit> = digit-argument (numeric prefix). M-0..M-9 append to the count.
+for d = 0, 9 do
+  map(EMACS_MODES, "<M-" .. d .. ">", function() M.digit_argument(d) end, { desc = "emacs-native" })
+end
 -- goto line / column (custom helpers prompt for input)
 map(EMACS_MODES, "<M-g><M-g>", M.goto_line, { desc = "emacs-native" })
 map(EMACS_MODES, "<M-g><Tab>", M.goto_column, { desc = "emacs-native" })

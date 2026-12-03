@@ -455,15 +455,9 @@ return {
     end
   end,
   keys = {
-    -- Bare `:` opens the command-history picker (insert mode, input focused).
-    {
-      ":",
-      function()
-        Snacks.picker.command_history()
-      end,
-      mode = { "n", "x" },
-      desc = "Command History",
-    },
+    -- NOTE (emacsification): bare `:` is FREED so it self-inserts a literal
+    -- colon. Command history is now M-x (Emacs execute-extended-command analog;
+    -- bound in keymaps.lua). Old `:` -> command_history binding removed here.
     -- Top Pickers & Explorer
     {
       "<leader><space>",

@@ -1250,4 +1250,58 @@ function M.setup_recenter()
   vim.on_key(_on_key)
 end
 
+
+-- =============================================================================
+--  Emacs numeric prefix argument (M-<digit>)
+--
+--  Neovim has no persistent prefix-arg register (counts live in the typeahead
+--  and must be immediately followed by their motion, which deadlocks when fed
+--  from a prompt). We instead keep a Lua `pending_count` set by M-<digit> and
+--  consumed by each Emacs motion wrapper via `take_count()`.
+--
+--  See emacsification.md "Count prefix" note.
+-- =============================================================================
+
+M._pending_count = nil
+
+--- digit-argument: append a digit to the pending count (multi-digit via *10).
+---@param digit integer 0-9
+function M.digit_argument(digit)
+  M._pending_count = (M._pending_count or 0) * 10 + digit
+end
+
+--- Consume the pending count: return it (>=1) and clear it. Motions call this.
+---@return integer
+function M.take_count()
+  local n = M._pending_count or 1
+  M._pending_count = nil
+  if n < 1 then
+    n = 1
+  end
+  return n
+end
+
+--- Clear any pending count (e.g. on an interrupted sequence).
+function M.clear_count()
+  M._pending_count = nil
+end
+
+--- Build a count-aware normal-mode motion: runs `<motion>` `count` times.
+--- Used by the movement bindings so `M-3 M-f` moves 3 words.
+---@param motion string a normal-mode motion WITHOUT count (e.g. "w")
+---@return fun()
+function M.motion(motion)
+  return function()
+    local n = M.take_count()
+    -- Modeless contract: motion bindings run from INSERT and must return to it.
+    -- Use normal! to perform the motion, then re-enter insert (unless the
+    -- buffer isn't editable, e.g. a terminal).
+    vim.cmd("stopinsert")
+    vim.cmd("normal! " .. n .. motion)
+    if vim.bo.modifiable and vim.bo.buftype == "" then
+      vim.cmd("startinsert")
+    end
+  end
+end
+
 return M

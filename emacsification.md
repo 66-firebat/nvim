@@ -73,8 +73,11 @@ different agent (nvim config vs. Hyprland config).
 >    binding for them.
 > 8. **Plugins that enter normal mode** (pickers, oil, trouble, git, terminal,
 >    etc.) must return the user to **insert mode** when they close/exit, so the
->    modeless contract is preserved. (Wire via the plugin's `on_close` /
->    autocmd as part of implementation.)
+>    modeless contract is preserved. IMPLEMENTED via a `WinClosed` autocmd in
+>    `config/autocmds.lua` (`EmacsInsertReturn`): when a FLOATING window closes
+>    and we land in a normal editable buffer, re-enter insert. This covers all
+>    float-based UIs (Snacks, oil, trouble) without per-plugin hooks. (Verified
+>    with a synthetic float; Snacks pickers don't render headless.)
 > 9. **`timeoutlen` must be set to a reasonable value.** The current config has
 >    `vim.opt.timeoutlen = 666666` (~11 min), which makes multi-key Emacs
 >    sequences (e.g. `C-SPC C-SPC`, `C-x C-w`, `M-g M-g`) hang waiting for the
@@ -369,7 +372,7 @@ local EMACS_MODES = { "n", "v", "x", "s", "o", "i", "c", "t" }
 | Macros | `q` / `@` | keyboard macros `C-x (` / `C-x )` / `C-x e` | *DEFERRED — see TODO.md; nvim forbids `q`/`@` remap, needs a custom `vim.on_key` recorder* |
 | Registers | `"a` etc. | DROPPED (single kill ring, no named text registers) | *N/A — dropped; see Table 1d for POSITION registers* |
 | Ex command line | `:` | `M-x` → Snacks command-history picker (what `:` maps to today) | `map(EMACS_MODES, "<M-x>", function() Snacks.picker.command_history() end, { desc = "emacs-native" })` |
-| Count prefix | `3j` etc. | `M-<digit>` = digit-argument (pending count consumed by the next motion) | *see Count-prefix note; needs count-aware motion wrappers* |
+| Count prefix | `3j` etc. | `M-<digit>` = digit-argument (pending count consumed by the next motion) | `map(EMACS_MODES, "<M-<digit>>", function() M.digit_argument(<d>) end, {...})` + motions via `M.motion("<motion>")` |
 
 #### Notes (Directive 1)
 - **Undo/redo (RESOLVED):** linear chords **`C-/` = undo**, **`C-?` = redo**
@@ -389,7 +392,7 @@ local EMACS_MODES = { "n", "v", "x", "s", "o", "i", "c", "t" }
   user for a number) is NOT feasible — nvim's typeahead counts must be
   immediately followed by their motion, so a blocking prompt swallows the next
   keys and feeding a bare count deadlocks the loop (all three prototyped and
-  failed). INSTEAD use an **Emacs-style pending-count register**:
+  failed). INSTEAD use an **Emacs-style pending-count register** (IMPLEMENTED — `M.digit_argument` / `M.take_count` / `M.motion` in reusable_functions.lua):
   - `M-<digit>` (`digit-argument`) appends the digit to a Lua `pending_count`
     var (`pending = pending*10 + digit`, supports multi-digit).
   - Each Emacs MOTION wrapper calls `take_count()` (returns pending count or 1,

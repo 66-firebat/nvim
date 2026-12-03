@@ -551,3 +551,42 @@ api.nvim_create_autocmd("ModeChanged", {
     end
   end,
 })
+
+-- =============================================================================
+--  EMACSIFICATION: return to INSERT mode after a popup/float closes
+--
+--  Modeless contract (emacsification.md rule #8): plugins that drop into normal
+--  mode (pickers, oil, trouble, git, etc. — all of which render in a floating
+--  window) must hand focus back in INSERT mode. We detect a FLOATING window
+--  closing and, if we land in a normal editable buffer (not a terminal/other
+--  special buftype), re-enter insert. This covers Snacks pickers, oil, trouble,
+--  and any other float-based UI without touching each plugin's on_close.
+-- =============================================================================
+api.nvim_create_autocmd("WinClosed", {
+  group = api.nvim_create_augroup("EmacsInsertReturn", { clear = true }),
+  callback = function(ev)
+    local winid = tonumber(ev.match)
+    if not winid then
+      return
+    end
+    local ok, cfg = pcall(api.nvim_win_get_config, winid)
+    local was_float = ok and cfg.relative ~= ""
+    if not was_float then
+      return
+    end
+    -- Defer: by the time this runs, focus has moved to the landing window.
+    vim.schedule(function()
+      if vim.v.exiting ~= "" then
+        return
+      end
+      local buf = api.nvim_get_current_buf()
+      -- Only for ordinary editable buffers (not terminals/help/etc.).
+      if vim.bo[buf].buftype ~= "" or not vim.bo[buf].modifiable then
+        return
+      end
+      if vim.fn.mode() ~= "i" and vim.fn.mode() ~= "c" then
+        vim.cmd("startinsert")
+      end
+    end)
+  end,
+})

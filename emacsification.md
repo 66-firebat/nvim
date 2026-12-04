@@ -58,16 +58,22 @@ different agent (nvim config vs. Hyprland config).
 | `C-M-s` | line search (buffer lines) | custom | n i v t c |
 | `C-M-h` / `C-M-l` / `C-M-@` | disabled placeholders | disabled | n i v t c |
 
-### `C-SPC` prefix (mark)
+### `M-SPC` / `C-u` / `C-x` mark bindings
+
+> **Why `M-SPC`, not `C-SPC`:** terminals send Ctrl-Space as the NUL byte (`^@`).
+> Neovim does not dispatch that key to a mapping in this setup (verified: the
+> mapped function was called 0 times on real input), so `C-SPC` never worked.
+> `M-SPC` (Alt-Space, `^[ `) does dispatch and was confirmed working in the
+> terminal. The `C-u`/`C-x` pop-to-mark binds moved to `M-SPC` for the same reason.
 | key | action | desc | modes |
 | :--- | :--- | :--- | :--- |
-| `C-SPC` (also sent as NUL `<C-@>` by most terminals) | set mark / start region | emacs-native | n i v t c |
-| `C-SPC C-SPC` | set deactivated mark | emacs-native | n i v t c |
+| `M-SPC` | set mark / start region (charwise visual) | emacs-native | n i v t c |
+| `M-SPC M-SPC` | set deactivated mark | emacs-native | n i v t c |
 
 ### `C-u` prefix
 | key | action | desc | modes |
 | :--- | :--- | :--- | :--- |
-| `C-u C-SPC` | jump to previous mark | emacs-native | n i v t c |
+| `C-u M-SPC` | jump to previous mark | emacs-native | n i v t c |
 
 ### `C-x` prefix (buffers, windows, files, marks)
 | key | action | desc | modes |
@@ -82,7 +88,7 @@ different agent (nvim config vs. Hyprland config).
 | `C-x d` | file explorer at buffer's directory (dired analogue) | emacs-native | n i v t c |
 | `C-x h` | mark whole buffer | emacs-native | n i v t c |
 | `C-x C-x` | exchange point and mark | emacs-native | n i v t c |
-| `C-x C-SPC` | jump to previous global mark | emacs-native | n i v t c |
+| `C-x M-SPC` | jump to previous global mark | emacs-native | n i v t c |
 | `C-x <Space>` | rectangle / block select | emacs-native | n i v t c |
 
 ### `C-x r` prefix (registers & bookmarks)
@@ -370,7 +376,7 @@ local EMACS_MODES = { "n", "v", "x", "s", "o", "i", "c", "t" }
 
 | emacs-keybind | action | nvim-keybind |
 | :--- | :--- | :--- |
-| `C-SPC` / `C-@` | set mark (activate region) | `map(EMACS_MODES, "<C-SPC>", MA.set_mark, { desc = "emacs-native" })` |
+| `M-SPC` | set mark (activate region) | `map(EMACS_MODES, "<M-Space>", MA.set_mark, { desc = "emacs-native" })` |
 | `C-g` | cancel selection / deactivate mark | `map(EMACS_MODES, "<C-g>", MA.deactivate_mark, { desc = "emacs-native" })` |
 | `M-k` | kill-sentence (point to end of sentence into kill ring) | `map(EMACS_MODES, "<M-k>", MA.kill_sentence, { desc = "emacs-native" })` |
 | `C-x C-x` | exchange point and mark | `map(EMACS_MODES, "<C-x><C-x>", MA.exchange_point_and_mark, { desc = "emacs-native" })` |
@@ -382,9 +388,9 @@ local EMACS_MODES = { "n", "v", "x", "s", "o", "i", "c", "t" }
 | `M-h` | mark paragraph (disabled) | `map(EMACS_MODES, "<M-h>", M.disable_keybind, { desc = "custom" })` |
 | `C-M-h` | mark defun (disabled) | `map(EMACS_MODES, "<C-M-h>", M.disable_keybind, { desc = "custom" })` |
 | `C-x h` | mark whole buffer | `map(EMACS_MODES, "<C-x>h", M.mark_whole_buffer, { desc = "emacs-native", silent = true })` (already in Table 1b) |
-| `C-SPC C-SPC` | set deactivated mark (push mark, no activate) | `map(EMACS_MODES, "<C-SPC><C-SPC>", MA.set_deactivated_mark, { desc = "emacs-native" })` |
-| `C-u C-SPC` | jump to previous mark (mark ring) | `map(EMACS_MODES, "<C-u><C-SPC>", MA.jump_to_previous_mark, { desc = "emacs-native" })` |
-| `C-x C-SPC` | jump to previous global mark | `map(EMACS_MODES, "<C-x><C-SPC>", MA.jump_to_previous_global_mark, { desc = "emacs-native" })` |
+| `M-SPC M-SPC` | set deactivated mark (push mark, no activate) | `map(EMACS_MODES, "<M-Space><M-Space>", MA.set_deactivated_mark, { desc = "emacs-native" })` |
+| `C-u M-SPC` | jump to previous mark (mark ring) | `map(EMACS_MODES, "<C-u><M-Space>", MA.jump_to_previous_mark, { desc = "emacs-native" })` |
+| `C-x M-SPC` | jump to previous global mark | `map(EMACS_MODES, "<C-x><M-Space>", MA.jump_to_previous_global_mark, { desc = "emacs-native" })` |
 
 #### Notes (Table 1c)
 - **Existing nvim infrastructure** we can build on:

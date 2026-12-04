@@ -1298,8 +1298,17 @@ end
 function M.oneshot(motion)
   return function()
     local n = M.take_count()
-    local lead = vim.fn.mode():sub(1, 1) == "t" and "<C-\\><C-O>" or "<C-O>"
-    -- <expr> must return termcodes; "<C-O>"/"<C-\\>" notation is not typed otherwise.
+    local mode = vim.fn.mode():sub(1, 1)
+    -- Only insert/terminal need a one-shot-normal prefix. In NORMAL mode the
+    -- prefix is wrong: <C-O> there is jumplist-back, so C-f ran the jumplist
+    -- instead of moving right (verified: returned "\0151l").
+    local lead = ""
+    if mode == "i" or mode == "R" then
+      lead = "<C-O>"
+    elseif mode == "t" then
+      lead = "<C-\\><C-O>"
+    end
+    -- <expr> must return termcodes; the notation is not typed otherwise.
     return vim.api.nvim_replace_termcodes(lead .. n .. motion, true, false, true)
   end
 end

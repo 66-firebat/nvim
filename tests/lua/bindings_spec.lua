@@ -82,7 +82,7 @@ return {
     bound("M-k kill-sentence -> MA.kill_sentence", "<M-k>", { "n", "i" }, "emacs-native", MA.kill_sentence),
     bound("C-w kill-region -> MA.kill_region", "<C-w>", { "n", "i" }, "emacs-native", MA.kill_region),
     bound("C-y yank -> MA.yank", "<C-y>", { "n", "i" }, "emacs-native", MA.yank),
-    bound("C-SPC set mark -> MA.set_mark", "<C-SPC>", { "n", "i" }, "emacs-native", MA.set_mark),
+    bound("M-SPC set mark -> MA.set_mark", "<M-Space>", { "n", "i" }, "emacs-native", MA.set_mark),
     bound("C-g deactivate mark -> MA.deactivate_mark", "<C-g>", { "n", "i" }, "emacs-native", MA.deactivate_mark),
 
     -- Movement (one-shot helper, insert/normal) -----------------------------

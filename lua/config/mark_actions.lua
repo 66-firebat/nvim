@@ -6,8 +6,8 @@
 --  Neovim has no such thing, but visual mode plus `gv` (reselect last visual)
 --  and `o` (swap active end in visual) model it closely:
 --
---    * setting the mark    -> enter visual mode at point    (C-SPC)
---    * deactivated mark    -> push mark, stay out of visual (C-SPC C-SPC)
+--    * setting the mark    -> enter visual mode at point    (M-SPC)
+--    * deactivated mark    -> push mark, stay out of visual (M-SPC M-SPC)
 --    * cancelling          -> leave visual mode             (C-g)
 --    * exchange point/mark -> `o` in visual (swap ends)     (C-x C-x)
 --
@@ -50,7 +50,7 @@ local function install_repeat_pop_guard()
       return
     end
     local key = vim.fn.keytrans(mapped)
-    if key ~= "<C-SPC>" then
+    if key ~= "<M-Space>" then
       repeat_pop_active = false
     end
   end)

@@ -19,6 +19,19 @@ return {
   name = "movement (Table 1)",
   tests = {
     {
+      -- Regression: C-f returned "<C-O>1l" in NORMAL mode, and <C-O> there is
+      -- jumplist-back, so the cursor never moved right. Normal mode must return
+      -- the bare motion; insert mode keeps its one-shot <C-O> prefix.
+      name = "C-f in normal mode returns the bare motion (no <C-O> prefix)",
+      fn = function(t)
+        pcall(require, "config.keymaps")
+        H.buffer({ "hello world" }, { row = 1, col = 0 })
+        local m = vim.fn.maparg("<C-f>", "n", false, true)
+        local ret = m.callback()
+        t:eq(ret, "1l", "normal-mode C-f returns 1l")
+      end,
+    },
+    {
       name = "C-f forward char = Right",
       fn = function(t)
         H.buffer({ "hello" }, { row = 1, col = 0 })

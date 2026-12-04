@@ -406,11 +406,10 @@ map(EMACS_MODES, "<C-x><Space>", M.visual_block_mode, { desc = "emacs-native", s
 -- -----------------------------------------------------------------------------
 --  Table 1c — mark & kill-ring
 -- -----------------------------------------------------------------------------
-map(EMACS_MODES, "<C-SPC>", MA.set_mark, { desc = "emacs-native" })
--- Most terminals (incl. Ghostty) send Ctrl-Space as the NUL byte, which Neovim
--- reads as <C-@>, not <C-Space>. Bind it too, or C-SPC silently does nothing.
-map(EMACS_MODES, "<C-@>", MA.set_mark, { desc = "emacs-native" })
-map(EMACS_MODES, "<C-SPC><C-SPC>", MA.set_deactivated_mark, { desc = "emacs-native" })
+-- Set mark. Moved from C-SPC: the terminal sends Ctrl-Space as NUL (^@), which
+-- Neovim never dispatches to a mapping (verified: set_mark called 0 times).
+map(EMACS_MODES, "<M-Space>", MA.set_mark, { desc = "emacs-native" })
+map(EMACS_MODES, "<M-Space><M-Space>", MA.set_deactivated_mark, { desc = "emacs-native" })
 map(EMACS_MODES, "<C-g>", MA.deactivate_mark, { desc = "emacs-native" })
 map(EMACS_MODES, "<C-x><C-x>", MA.exchange_point_and_mark, { desc = "emacs-native" })
 map(EMACS_MODES, "<C-w>", MA.kill_region, { desc = "emacs-native" })
@@ -420,8 +419,8 @@ map(EMACS_MODES, "<M-@>", M.disable_keybind, { desc = "custom" })
 map(EMACS_MODES, "<C-M-@>", M.disable_keybind, { desc = "custom" })
 map(EMACS_MODES, "<M-h>", M.disable_keybind, { desc = "custom" })
 map(EMACS_MODES, "<C-M-h>", M.disable_keybind, { desc = "custom" })
-map(EMACS_MODES, "<C-u><C-SPC>", MA.jump_to_previous_mark, { desc = "emacs-native" })
-map(EMACS_MODES, "<C-x><C-SPC>", MA.jump_to_previous_global_mark, { desc = "emacs-native" })
+map(EMACS_MODES, "<C-u><M-Space>", MA.jump_to_previous_mark, { desc = "emacs-native" })
+map(EMACS_MODES, "<C-x><M-Space>", MA.jump_to_previous_global_mark, { desc = "emacs-native" })
 
 -- -----------------------------------------------------------------------------
 --  Table 1d — registers & bookmarks (C-x r prefix)

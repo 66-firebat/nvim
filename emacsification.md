@@ -38,10 +38,11 @@ different agent (nvim config vs. Hyprland config).
 ### Raw editing (no prefix)
 | key | action | desc | modes |
 | :--- | :--- | :--- | :--- |
-| `C-w` | kill region (cut) | emacs-native | n i v t c |
-| `M-w` | kill-ring-save (copy) | emacs-native | n i v t c |
+| `C-w` | kill region (cut); copies to the kill ring AND the system clipboard (`+`) | emacs-native | n i v t c |
+| `M-w` | kill-ring-save (copy); needs an active region, otherwise a no-op; mirrors to `+` | emacs-native | n i v t c |
 | `M-k` | kill sentence | emacs-native | n i v t c |
-| `C-y` | yank | emacs-native | n i v t c |
+| `C-y` | yank; pastes the SYSTEM clipboard (`+`), falls back to the unnamed register | emacs-native | n i v t c |
+| `C-k` | kill to end of line (press 1 keeps newline; press 2 at EOL joins next line, no space); killed text goes to the kill ring | emacs-native | n i v t c |
 | `C-/` | undo | emacs-native | n i v t c |
 | `C-?` | redo | emacs-native | n i v t c |
 | `C-g` | deactivate mark / quit | emacs-native | n i v t c |
@@ -342,11 +343,14 @@ local EMACS_MODES = { "n", "v", "x", "s", "o", "i", "c", "t" }
 > existing nvim meanings (nvim `C-w` window prefix / insert delete-word;
 > `<M-w>` = smart-other-window, which moved to `C-x o`; `C-y`).
 >
-> **Kill ring (implemented):** `C-w` (kill_region) yanks+deletes the visual
-> selection; `M-w` (kill_ring_save) copies it; `C-y` (yank) pastes the unnamed
-> register (= kill-ring head). yanky.nvim hooks `TextYankPost` and maintains
-> the deeper ring history automatically. All three operate on the VISUAL
-> selection (the active mark) and return to insert mode.
+> **Kill ring & clipboard (implemented):** `C-w` (`MA.kill_region`) yanks+deletes
+> the visual selection; `M-w` (`R.kill_ring_save`) copies it. Both then mirror the
+> unnamed register into the system clipboard `+` (`MA.mirror_to_clipboard`), so
+> a kill reaches other apps even before Neovim syncs `unnamedplus`. `C-y`
+> (`MA.yank`) reads the SYSTEM clipboard `+` first, so text copied outside
+> Neovim is pasteable; it falls back to the unnamed register when `+` is empty.
+> `M-w` with NO active region is a no-op (Emacs behaviour), not a Vim word-yank.
+> All kills/copies operate on the VISUAL selection and return to insert mode.
 >
 > **Deactivated mark (implemented):** `C-SPC C-SPC` (set_deactivated_mark)
 > pushes point to the mark ring WITHOUT entering visual mode — pure mark set,

@@ -54,12 +54,50 @@ return {
       end,
     },
     {
-      name = "yank pastes the unnamed register",
+      name = "yank pastes the SYSTEM clipboard (+), not just the unnamed reg",
       fn = function(t)
         H.buffer({ "hello " }, { row = 1, col = 6 })
+        vim.fn.setreg("+", "world", "v")
+        mark.yank()
+        t:eq(H.lines()[1], "hello world", "after C-y reads +")
+      end,
+    },
+    {
+      name = "yank falls back to the unnamed register when + is empty",
+      fn = function(t)
+        H.buffer({ "hello " }, { row = 1, col = 6 })
+        vim.fn.setreg("+", "", "v")
         vim.fn.setreg('"', "world", "v")
         mark.yank()
-        t:eq(H.lines()[1], "hello world", "after C-y")
+        t:eq(H.lines()[1], "hello world", "fallback to \"")
+      end,
+    },
+    {
+      name = "kill_ring_save with NO region copies nothing (no yb fallback)",
+      fn = function(t)
+        H.buffer({ "alpha beta gamma" }, { row = 1, col = 10 })
+        vim.fn.setreg('"', "SENTINEL", "v")
+        R.kill_ring_save()
+        t:eq(vim.fn.getreg('"'), "SENTINEL", "register untouched")
+        t:eq(H.lines()[1], "alpha beta gamma", "text untouched")
+      end,
+    },
+    {
+      name = "kill_region mirrors the kill into the system clipboard (+)",
+      fn = function(t)
+        H.buffer({ "one two three" }, { row = 1, col = 0 })
+        vim.cmd("normal! v2e")
+        mark.kill_region()
+        t:eq(vim.fn.getreg("+"), "one two", "C-w reaches +")
+      end,
+    },
+    {
+      name = "kill_ring_save mirrors the copy into the system clipboard (+)",
+      fn = function(t)
+        H.buffer({ "four five six" }, { row = 1, col = 0 })
+        vim.cmd("normal! v3e")
+        R.kill_ring_save()
+        t:eq(vim.fn.getreg("+"), "four five six", "M-w reaches +")
       end,
     },
   },

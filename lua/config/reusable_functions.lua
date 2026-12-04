@@ -1347,12 +1347,16 @@ function M.kill_ring_save()
   end
   local m = vim.fn.mode()
   local in_visual = m == "v" or m == "V" or m == "\22"
-  if in_visual then
-    vim.cmd("normal! y")
-    vim.cmd("normal! \27")
-  else
-    vim.cmd("normal! yb")
+  if not in_visual then
+    -- Emacs M-w with no active region copies nothing. Do NOT fall back to a Vim
+    -- word-yank (`yb`), which would silently copy the previous word.
+    vim.notify("kill-ring-save: no region active", vim.log.levels.INFO)
+    vim.cmd("startinsert")
+    return
   end
+  vim.cmd("normal! y")
+  vim.cmd("normal! \27")
+  require("config.mark_actions").mirror_to_clipboard()
   vim.cmd("startinsert")
 end
 

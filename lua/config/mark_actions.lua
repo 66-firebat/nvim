@@ -381,6 +381,17 @@ end
 --  All three operate on the VISUAL selection (the active mark).
 -- =============================================================================
 
+--- Mirror the unnamed register (the kill-ring head) into the SYSTEM clipboard
+--- (+). `unnamedplus` syncs lazily, so do it explicitly: a kill must reach the
+--- clipboard whether or not the UI has flushed the provider yet.
+function M.mirror_to_clipboard()
+  local content = vim.fn.getreg('"', 1, true)
+  local kind = vim.fn.getregtype('"')
+  if content and #content > 0 then
+    pcall(vim.fn.setreg, '+', content, kind)
+  end
+end
+
 --- Kill (cut) the active region: yank to the kill ring AND delete it.
 --- Emacs `kill-region` (C-w).
 function M.kill_region()
@@ -390,6 +401,7 @@ function M.kill_region()
   else
     vim.cmd("normal! db") -- no region: kill previous word
   end
+  M.mirror_to_clipboard()
   vim.cmd("startinsert")
 end
 
@@ -436,8 +448,16 @@ end
 function M.yank()
   if in_terminal() then return end
   vim.cmd("stopinsert")
-  local content = vim.fn.getreg('"', 1, true)
-  local regtype = vim.fn.getregtype('"')
+  -- Read the SYSTEM clipboard (+) so text copied outside Neovim is reachable.
+  -- The unnamed register "" does not refresh from external copies. Fall back to
+  -- "" when the clipboard is empty (e.g. no provider, or nothing copied yet).
+  local reg = '+'
+  local content = vim.fn.getreg(reg, 1, true)
+  if not content or #content == 0 or (#content == 1 and content[1] == "") then
+    reg = '"'
+    content = vim.fn.getreg(reg, 1, true)
+  end
+  local regtype = vim.fn.getregtype(reg)
   local kind = regtype:sub(1, 1)
   if content and #content > 0 and not (kind == "v" and content[1] == "") then
     pcall(vim.api.nvim_put, content, kind, true, true)

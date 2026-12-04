@@ -405,18 +405,6 @@ function M.kill_sentence()
   end)
 end
 
---- Save the active region to the kill ring WITHOUT deleting it.
---- Emacs `kill-ring-save` (M-w).
-function M.kill_ring_save()
-  if in_terminal() then return end
-  if in_visual() then
-    vim.cmd("normal! y")
-    vim.cmd("normal! \27")
-  else
-    vim.cmd("normal! yb")
-  end
-  vim.cmd("startinsert")
-end
 
 --- Yank (paste) the most recent kill-ring entry.  Emacs `yank` (C-y).
 --- The unnamed register holds the most recent kill (the ring head); paste it

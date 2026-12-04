@@ -223,7 +223,6 @@ map({ "n", "t" }, "<M-t>", M.spawn_terminal, { desc = "Terminal" })
 
 -- Smart close window (Emacs M-W): close the current window; no-op if it is the
 -- last window in the tab.
-map({ "n", "t" }, "<M-W>", M.smart_close_window, { desc = "Close window" })
 
 -- Buffer picker (Alt-i) — global MRU order + MRU ranks, shared with the tab
 -- bar.  Lives in config/mru.lua so the numbering stays in one place.
@@ -386,6 +385,7 @@ map(EMACS_MODES, "<C-x>d", function()
   end
 end, { desc = "emacs-native", silent = true })
 map(EMACS_MODES, "<C-x>b", M.switch_to_prev_buffer, { desc = "emacs-native", silent = true })
+map(EMACS_MODES, "<C-x><M-o>", M.smart_close_window, { desc = "emacs-native", silent = true })
 map(EMACS_MODES, "<C-x><C-o>", M.smart_other_window, { desc = "emacs-native", silent = true })
 map(EMACS_MODES, "<C-x><C-b>", function() require("config.mru").pick_buffers() end, { desc = "emacs-native", silent = true })
 map(EMACS_MODES, "<C-x><C-w>", M.write_cwd, { desc = "emacs-native", silent = true })
@@ -401,7 +401,7 @@ map(EMACS_MODES, "<C-SPC><C-SPC>", MA.set_deactivated_mark, { desc = "emacs-nati
 map(EMACS_MODES, "<C-g>", MA.deactivate_mark, { desc = "emacs-native" })
 map(EMACS_MODES, "<C-x><C-x>", MA.exchange_point_and_mark, { desc = "emacs-native" })
 map(EMACS_MODES, "<C-w>", MA.kill_region, { desc = "emacs-native" })
-map(EMACS_MODES, "<M-w>", MA.kill_ring_save, { desc = "emacs-native" })
+map(EMACS_MODES, "<M-w>", M.kill_ring_save, { desc = "emacs-native" })
 map(EMACS_MODES, "<C-y>", MA.yank, { desc = "emacs-native" })
 map(EMACS_MODES, "<M-@>", M.disable_keybind, { desc = "custom" })
 map(EMACS_MODES, "<C-M-@>", M.disable_keybind, { desc = "custom" })

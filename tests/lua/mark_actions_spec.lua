@@ -8,6 +8,7 @@
 local H = require("helpers")
 
 local mark = require("config.mark_actions")
+local R = require("config.reusable_functions") -- kill_ring_save lives here
 
 return {
   name = "mark_actions",
@@ -47,7 +48,7 @@ return {
       fn = function(t)
         H.buffer({ "hello world" }, { row = 1, col = 0 })
         vim.cmd("normal! v4l")
-        mark.kill_ring_save()
+        R.kill_ring_save()
         t:eq(H.lines()[1], "hello world", "text unchanged after M-w")
         t:eq(vim.fn.getreg('"'), "hello", "reg holds copy")
       end,

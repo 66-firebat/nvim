@@ -1333,4 +1333,27 @@ function M.kill_buffer()
   end
 end
 
+-- =============================================================================
+--  Kill ring: kill-ring-save (M-w)
+-- =============================================================================
+
+--- Save the active region to the kill ring WITHOUT deleting it (Emacs
+--- kill-ring-save, M-w). With no region, copies the previous word.
+--- No-op in terminal buffers (normal! is not allowed from terminal job mode).
+function M.kill_ring_save()
+  if vim.bo.buftype == "terminal" then
+    vim.notify("kill-ring-save: not available in a terminal", vim.log.levels.INFO)
+    return
+  end
+  local m = vim.fn.mode()
+  local in_visual = m == "v" or m == "V" or m == "\22"
+  if in_visual then
+    vim.cmd("normal! y")
+    vim.cmd("normal! \27")
+  else
+    vim.cmd("normal! yb")
+  end
+  vim.cmd("startinsert")
+end
+
 return M

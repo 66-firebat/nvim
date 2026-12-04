@@ -320,10 +320,10 @@ local NON_TERM_MODES = { "n", "v", "x", "s", "o", "i", "c" }
 local MA = require("config.mark_actions")
 local BM = require("config.bookmarks")
 
--- Kill the current buffer — bound to C-x k (Emacs kill-buffer). Was M-k.
+-- Kill the current buffer — bound to C-x C-k (Emacs kill-buffer). Was M-k.
 -- Snacks.bufdelete handles terminals + last-window cases cleanly.
--- C-x k: kill current buffer (named function M.kill_buffer in reusable_functions.lua).
-map(EMACS_MODES, "<C-x>k", M.kill_buffer, { desc = "emacs-native", silent = true })
+-- C-x C-k: kill current buffer (named function M.kill_buffer in reusable_functions.lua).
+map(EMACS_MODES, "<C-x><C-k>", M.kill_buffer, { desc = "emacs-native", silent = true })
 
 -- M-k = Emacs kill-sentence (kills to end of sentence into the kill ring).
 map(EMACS_MODES, "<M-k>", MA.kill_sentence, { desc = "emacs-native" })

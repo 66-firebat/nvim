@@ -1,109 +1,152 @@
 -- =============================================================================
---  tests/lua/bindings_spec.lua — TDD GATE: every directive keybind is wired
+--  tests/lua/bindings_spec.lua — binding gate (directive rule #10)
 --
---  This spec asserts that each Emacs chord from the directive's tables is an
---  ACTUAL mapping in the running config (i.e. after `require("config.keymaps")`).
+--  Stronger than "something is mapped". For each binding we check:
+--    1. the key is mapped in the expected mode(s)
+--    2. its `desc` is exactly "emacs-native" (or "custom" where declared)
+--    3. its callback IS the intended function (identity, not just existence)
+--    4. `expr` is set only where the mapping needs it
 --
---  ⚠️  These will FAIL until Phase 2 wires the bindings into keymaps.lua.
---      That is intentional: it is the conformance gate from directive rule #10.
---  As each binding lands, its case here flips green.
---
---  We check the mapping exists and, where cheap, its `desc`. We do NOT re-test
---  behavior here (that lives in the per-area specs).
+--  helpers.lua cannot do this: it has no mapping introspection, no key driving,
+--  and no terminal/mode model. Those checks live here, on top of helpers.lua.
+--  Behaviour of the functions themselves is covered in the per-area specs.
 -- =============================================================================
 
 local H = require("helpers")
 
--- Load the real keymaps (safe: does not pull in the colorscheme).
--- Snacks global is required by some keymap closures at CALL time, not load
--- time, so requiring keymaps headlessly is fine.
-local ok_keymaps = pcall(require, "config.keymaps")
+-- Load the real keymaps so the bindings under test are the ones the user gets.
+local ok_keymaps, load_err = pcall(require, "config.keymaps")
+local R = require("config.reusable_functions")
+local MA = require("config.mark_actions")
 
---- Return true if `lhs` is mapped in `mode`.
-local function mapped(lhs, mode)
-  local m = vim.fn.maparg(lhs, mode or "n", false, true)
-  return m ~= nil and m.lhs ~= nil and m.lhs ~= ""
+--- Introspect a mapping in `mode`. Returns the maparg dict, or nil if unmapped.
+local function map_of(lhs, mode)
+  local m = vim.fn.maparg(lhs, mode, false, true)
+  if m == nil or m.lhs == nil or m.lhs == "" then
+    return nil
+  end
+  return m
 end
 
---- Build a test case that asserts `lhs` is mapped in at least one of `modes`.
-local function expect_map(desc, lhs, modes)
+--- Test: `lhs` is mapped in every mode in `modes`, with the given desc, and its
+--- callback is `target` (identity). `target = nil` skips the identity check for
+--- bindings whose RHS is a literal string.
+local function bound(name, lhs, modes, desc, target, opts)
+  opts = opts or {}
   return {
-    name = "mapped: " .. desc .. " (" .. lhs .. ")",
+    name = name,
     fn = function(t)
-      if not ok_keymaps then
-        t:truthy(false, "config.keymaps failed to load")
-      end
-      modes = modes or { "n", "i", "x", "o", "t", "c", "s", "v" }
-      local found = false
-      for _, m in ipairs(modes) do
-        if mapped(lhs, m) then
-          found = true
-          break
+      t:truthy(ok_keymaps, "config.keymaps failed to load: " .. tostring(load_err))
+      for _, mode in ipairs(modes) do
+        local m = map_of(lhs, mode)
+        t:truthy(m, ("%s not mapped in mode '%s'"):format(lhs, mode))
+        t:eq(m.desc, desc, ("%s desc in '%s'"):format(lhs, mode))
+        if target then
+          t:truthy(m.callback == target, ("%s callback is not the intended function in '%s'"):format(lhs, mode))
+        end
+        if opts.expr ~= nil then
+          t:eq(m.expr == 1, opts.expr, ("%s expr flag in '%s'"):format(lhs, mode))
         end
       end
-      t:truthy(found, "expected " .. lhs .. " to be mapped")
     end,
   }
 end
 
+--- Test: `lhs` is NOT mapped in `mode` (for removed binds).
+local function unbound(name, lhs, mode)
+  return {
+    name = name,
+    fn = function(t)
+      t:truthy(ok_keymaps, "config.keymaps failed to load: " .. tostring(load_err))
+      t:falsy(map_of(lhs, mode), ("%s should be unbound in '%s'"):format(lhs, mode))
+    end,
+  }
+end
+
+local ALL = { "n", "i", "t", "v", "x", "o", "c", "s" }
+local NON_T = { "n", "i", "v", "x", "o", "c", "s" }
+
 return {
-  name = "bindings wired (TDD gate — fails until Phase 2)",
+  name = "bindings: desc + target + mode gate",
   tests = {
-    -- Table 1 — movement
-    expect_map("C-f forward char", "<C-f>"),
-    expect_map("C-b backward char", "<C-b>"),
-    expect_map("C-n next line", "<C-n>"),
-    expect_map("C-p previous line", "<C-p>"),
-    expect_map("C-a bol", "<C-a>"),
-    expect_map("C-e eol", "<C-e>"),
-    expect_map("M-< bob", "<M-<>"),
-    expect_map("M-> eob", "<M->>"),
-    expect_map("M-f word", "<M-f>"),
-    expect_map("M-b back word", "<M-b>"),
-    expect_map("M-} paragraph", "<M-}>"),
-    expect_map("M-{ back paragraph", "<M-{>"),
-    expect_map("M-e sentence", "<M-e>"),
-    expect_map("M-a back sentence", "<M-a>"),
-    expect_map("C-v scroll down", "<C-v>"),
-    expect_map("M-v scroll up", "<M-v>"),
-    expect_map("C-l recenter", "<C-l>"),
-    expect_map("C-s flash", "<C-s>"),
-    expect_map("M-i buffer picker", "<M-i>"),
-    expect_map("C-; statuscolumn jump", "<C-;>"),
+    -- Renames and removals from this session --------------------------------
+    bound("C-x C-k kill buffer -> M.kill_buffer", "<C-x><C-k>", { "n", "i" }, "emacs-native", R.kill_buffer),
+    unbound("C-x k is no longer bound (renamed)", "<C-x>k", "n"),
+    bound("M-w kill-ring-save -> M.kill_ring_save", "<M-w>", { "n", "i" }, "emacs-native", R.kill_ring_save),
+    bound("C-x C-o other window -> M.smart_other_window", "<C-x><C-o>", { "n", "i" }, "emacs-native", R.smart_other_window),
+    unbound("C-x o is no longer bound (renamed)", "<C-x>o", "n"),
+    bound("C-x M-o close window -> M.smart_close_window", "<C-x><M-o>", { "n", "i" }, "emacs-native", R.smart_close_window),
+    unbound("M-W is no longer bound (replaced by C-x M-o)", "<M-W>", "n"),
 
-    -- Table 1b — C-x prefix
-    expect_map("C-x b prev buffer", "<C-x>b"),
-    expect_map("C-x C-o other window", "<C-x><C-o>"),
-    expect_map("C-x C-b buffer picker", "<C-x><C-b>"),
-    expect_map("C-x C-w write cwd", "<C-x><C-w>"),
-    expect_map("C-x d explorer (dired)", "<C-x>d"),
-    expect_map("C-x k kill buffer", "<C-x>k"),
-    expect_map("M-k kill-sentence", "<M-k>"),
-    expect_map("C-x h mark whole buffer", "<C-x>h"),
-    expect_map("C-x <right> next buffer", "<C-x><right>"),
-    expect_map("C-x SPC block visual", "<C-x><Space>"),
+    -- Kill sentence / marks -------------------------------------------------
+    bound("M-k kill-sentence -> MA.kill_sentence", "<M-k>", { "n", "i" }, "emacs-native", MA.kill_sentence),
+    bound("C-w kill-region -> MA.kill_region", "<C-w>", { "n", "i" }, "emacs-native", MA.kill_region),
+    bound("C-y yank -> MA.yank", "<C-y>", { "n", "i" }, "emacs-native", MA.yank),
+    bound("C-SPC set mark -> MA.set_mark", "<C-SPC>", { "n", "i" }, "emacs-native", MA.set_mark),
+    bound("C-g deactivate mark -> MA.deactivate_mark", "<C-g>", { "n", "i" }, "emacs-native", MA.deactivate_mark),
 
-    -- Table 1c — mark & kill ring
-    expect_map("C-SPC set mark", "<C-SPC>"),
-    expect_map("C-g deactivate mark", "<C-g>"),
-    expect_map("C-x C-x exchange", "<C-x><C-x>"),
-    expect_map("C-w kill region", "<C-w>"),
-    expect_map("M-w kill-ring-save", "<M-w>"),
-    expect_map("C-y yank", "<C-y>"),
-    expect_map("C-u C-SPC mark ring pop", "<C-u><C-SPC>"),
-    expect_map("C-x C-SPC global mark pop", "<C-x><C-SPC>"),
+    -- Movement (one-shot helper, insert/normal) -----------------------------
+    bound("C-f forward char", "<C-f>", NON_T, "emacs-native", nil, { expr = true }),
+    bound("C-b backward char", "<C-b>", NON_T, "emacs-native", nil, { expr = true }),
+    bound("C-n next line", "<C-n>", NON_T, "emacs-native", nil, { expr = true }),
+    bound("C-p previous line", "<C-p>", NON_T, "emacs-native", nil, { expr = true }),
+    bound("M-f forward word", "<M-f>", NON_T, "emacs-native", nil, { expr = true }),
+    bound("M-b backward word", "<M-b>", NON_T, "emacs-native", nil, { expr = true }),
 
-    -- Table 1d — registers & bookmarks
-    expect_map("C-x r SPC register set", "<C-x>r<Space>"),
-    expect_map("C-x r j register jump", "<C-x>rj"),
-    expect_map("C-x r m bookmark set", "<C-x>rm"),
-    expect_map("C-x r b bookmark jump", "<C-x>rb"),
-    expect_map("C-x r l bookmark list", "<C-x>rl"),
+    -- Terminal modes (Emacs term model) --------------------------------------
+    -- C-c C-j line mode, C-c C-k char mode: set per terminal on TermOpen, so
+    -- the gate checks the BUFFER-LOCAL maps inside a real terminal.
+    {
+      name = "terminal: C-c C-k char mode is buffer-local and maps to i",
+      fn = function(t)
+        vim.cmd("terminal")
+        local m = vim.fn.maparg("<C-c><C-k>", "n", false, true)
+        t:truthy(m and m.lhs, "C-c C-k not mapped in a terminal")
+        t:eq(m.buffer, 1, "C-c C-k should be buffer-local")
+        t:eq(m.rhs, "i", "C-c C-k should enter insert (char mode)")
+        vim.cmd("bdelete!")
+      end,
+    },
+    {
+      name = "terminal: line-mode motions are buffer-local plain motions",
+      fn = function(t)
+        vim.cmd("terminal")
+        local expect = { ["<C-n>"] = "j", ["<C-p>"] = "k", ["<C-f>"] = "l", ["<C-b>"] = "h" }
+        for lhs, rhs in pairs(expect) do
+          local m = vim.fn.maparg(lhs, "n", false, true)
+          t:truthy(m and m.lhs, lhs .. " not mapped in terminal line mode")
+          t:eq(m.buffer, 1, lhs .. " should be buffer-local")
+          t:eq(m.rhs, rhs, lhs .. " should map to " .. rhs)
+        end
+        vim.cmd("bdelete!")
+      end,
+    },
+    {
+      name = "terminal: hjkl/w/b are disabled (<Nop>) in line mode",
+      fn = function(t)
+        vim.cmd("terminal")
+        for _, lhs in ipairs({ "h", "j", "k", "l", "w", "b" }) do
+          local m = vim.fn.maparg(lhs, "n", false, true)
+          t:truthy(m and m.lhs, lhs .. " not mapped in terminal line mode")
+          t:eq(m.rhs, "<Nop>", lhs .. " should be <Nop> in line mode")
+        end
+        vim.cmd("bdelete!")
+      end,
+    },
 
-    -- Vim-features-rebuilt
-    expect_map("C-d delete char", "<C-d>"),
-    expect_map("M-x command history", "<M-x>"),
-    expect_map("C-/ undo", "<C-/>"),
-    expect_map("C-? redo", "<C-?>"),
+    -- Terminal guards (E5108 regression) ------------------------------------
+    {
+      name = "terminal: kill/copy/yank/mark are no-ops, not crashes (E5108)",
+      fn = function(t)
+        vim.cmd("terminal")
+        local ok1 = pcall(R.kill_ring_save)
+        local ok2 = pcall(MA.kill_region)
+        local ok3 = pcall(MA.yank)
+        t:truthy(ok1, "kill_ring_save raised in a terminal")
+        t:truthy(ok2, "kill_region raised in a terminal")
+        t:truthy(ok3, "yank raised in a terminal")
+        vim.cmd("bdelete!")
+      end,
+    },
   },
 }

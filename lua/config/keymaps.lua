@@ -359,8 +359,8 @@ map(NON_TERM_MODES, "<M-f>", M.oneshot("w"), { desc = "emacs-native", expr = tru
 map(NON_TERM_MODES, "<M-b>", M.oneshot("b"), { desc = "emacs-native", expr = true })
 map(NON_TERM_MODES, "<M-}>", M.oneshot("}"), { desc = "emacs-native", expr = true })
 map(NON_TERM_MODES, "<M-{>", M.oneshot("{"), { desc = "emacs-native", expr = true })
-map(NON_TERM_MODES, "<M-e>", M.oneshot("g)"), { desc = "emacs-native", expr = true })
-map(NON_TERM_MODES, "<M-a>", M.oneshot("g("), { desc = "emacs-native", expr = true })
+map(NON_TERM_MODES, "<M-e>", M.oneshot(")"), { desc = "emacs-native", expr = true })
+map(NON_TERM_MODES, "<M-a>", M.oneshot("("), { desc = "emacs-native", expr = true })
 map(EMACS_MODES, "<C-v>", "<C-d>", { desc = "emacs-native" })
 map(EMACS_MODES, "<M-v>", "<C-u>", { desc = "emacs-native" })
 

@@ -112,28 +112,31 @@ return {
       end,
     },
     {
-      name = "M-e forward sentence = g) is a valid motion",
+      -- Regression: M-e / M-a used g) / g( which DO NOT move the cursor. The
+      -- sentence motions are ) and (. The old tests only checked the cursor was
+      -- on "a valid line", which is always true, so they could not fail.
+      name = "M-e moves forward to the next sentence (cursor really moves)",
       fn = function(t)
-        -- Vim's sentence motions depend on cpoptions/formatting and are hard to
-        -- pin to an exact column in a synthetic buffer. Assert the motion runs
-        -- cleanly on a realistic multi-line paragraph and leaves the cursor in
-        -- a valid position (>= start). The mapping TARGET (g)) is asserted in
-        -- bindings_spec.lua; here we only guarantee the motion itself is sane.
-        H.buffer({ "First sentence here.", "Second sentence there.", "Third one." }, { row = 1, col = 0 })
-        local ok = pcall(vim.cmd, "normal! g)")
-        t:truthy(ok, "g) executes")
-        local c = H.cursor()
-        t:truthy(c[1] >= 1, "cursor on a valid line")
+        pcall(require, "config.keymaps")
+        H.buffer({ "First sentence here. Second one follows. Third ends it." }, { row = 1, col = 0 })
+        local m = vim.fn.maparg("<M-e>", "n", false, true)
+        local ret = m.callback()
+        t:eq(ret, "1)", "M-e returns the ) sentence motion")
+        vim.api.nvim_feedkeys("", "x", false)
+        vim.cmd("normal! " .. ret)
+        t:eq(H.cursor()[2], 21, "cursor lands on 'Second' (col 21)")
       end,
     },
     {
-      name = "M-a backward sentence = g( is a valid motion",
+      name = "M-a moves backward to the previous sentence (cursor really moves)",
       fn = function(t)
-        H.buffer({ "First sentence here.", "Second sentence there." }, { row = 2, col = 0 })
-        local ok = pcall(vim.cmd, "normal! g(")
-        t:truthy(ok, "g( executes")
-        local c = H.cursor()
-        t:truthy(c[1] >= 1, "cursor on a valid line")
+        pcall(require, "config.keymaps")
+        H.buffer({ "First sentence here. Second one follows. Third ends it." }, { row = 1, col = 40 })
+        local m = vim.fn.maparg("<M-a>", "n", false, true)
+        local ret = m.callback()
+        t:eq(ret, "1(", "M-a returns the ( sentence motion")
+        vim.cmd("normal! " .. ret)
+        t:eq(H.cursor()[2], 21, "cursor lands on 'Second' (col 21)")
       end,
     },
     {

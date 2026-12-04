@@ -27,7 +27,7 @@ different agent (nvim config vs. Hyprland config).
 | `C-n` / `C-p` | next / previous line | emacs-native | n i v c |
 | `C-a` / `C-e` | beginning / end of line | emacs-native | n i v t c |
 | `M-f` / `M-b` | forward / backward word | emacs-native | n i v c |
-| `M-e` / `M-a` | forward / backward sentence | emacs-native | n i v c |
+| `M-e` / `M-a` | forward / backward sentence (`)` / `(`) | emacs-native | n i v c (terminal line mode `n` too, char mode goes to the shell) |
 | `M-{` / `M-}` | backward / forward paragraph | emacs-native | n i v c |
 | `M-<` / `M->` | beginning / end of buffer | emacs-native | n i v t c |
 | `C-v` / `M-v` | scroll down / up (`C-v` is native `C-d`) | emacs-native | n i v t c |
@@ -266,8 +266,8 @@ local EMACS_MODES = { "n", "v", "x", "s", "o", "i", "c", "t" }
 | `M-b` | backward one word | `emacs-native` | `map(EMACS_MODES, "<M-b>", "<Cmd>normal! b<CR>", { desc = "emacs-native" })` |
 | `M-}` | forward one paragraph | `emacs-native` | `map(EMACS_MODES, "<M-}>", "<Cmd>normal! }<CR>", { desc = "emacs-native" })` |
 | `M-{` | backward one paragraph | `emacs-native` | `map(EMACS_MODES, "<M-{>", "<Cmd>normal! {<CR>", { desc = "emacs-native" })` |
-| `M-e` | forward one sentence | `emacs-native` | `map(EMACS_MODES, "<M-e>", "<Cmd>normal! g)<CR>", { desc = "emacs-native" })` |
-| `M-a` | backward one sentence | `emacs-native` | `map(EMACS_MODES, "<M-a>", "<Cmd>normal! g(<CR>", { desc = "emacs-native" })` |
+| `M-e` | forward one sentence (`)`) | `emacs-native` | `map(NON_TERM_MODES, "<M-e>", M.oneshot(")"), { desc = "emacs-native", expr = true })` |
+| `M-a` | backward one sentence (`(`) | `emacs-native` | `map(NON_TERM_MODES, "<M-a>", M.oneshot("("), { desc = "emacs-native", expr = true })` |
 | `C-v` | scroll window up (page down) | `emacs-native` | `map(EMACS_MODES, "<C-v>", "<C-d>", { desc = "emacs-native" })` |
 | `M-v` | scroll window down (page up) | `emacs-native` | `map(EMACS_MODES, "<M-v>", "<C-u>", { desc = "emacs-native" })` |
 | `C-l` | recenter top/bottom (cycle) | `emacs-native` | `map(EMACS_MODES, "<C-l>", M.recenter_top_bottom, { desc = "emacs-native" })` |

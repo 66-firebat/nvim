@@ -577,8 +577,13 @@ local DM = api.nvim_create_augroup("DeModeification", { clear = true })
 -- bufnr -> "i" (insert) or "t" (terminal-job). Normal mode is intentionally absent.
 local remembered_mode = {}
 
+-- Buffers that take typed input and should start/return to insert mode:
+-- normal text (buftype "") and prompt buffers (buftype "prompt"), which is
+-- what every Snacks picker input uses (filetype snacks_picker_input). Without
+-- "prompt" here, pickers were treated as non-editable and dropped to normal.
 local function is_editable(buf)
-  return vim.bo[buf].buftype == "" and vim.bo[buf].modifiable
+  local bt = vim.bo[buf].buftype
+  return (bt == "" or bt == "prompt") and vim.bo[buf].modifiable
 end
 
 -- Record the mode of the buffer we are currently in, when it is a mode we

@@ -356,7 +356,12 @@ local EMACS_MODES = { "n", "v", "x", "s", "o", "i", "c", "t" }
 > (`MA.yank`) reads the SYSTEM clipboard `+` first, so text copied outside
 > Neovim is pasteable; it falls back to the unnamed register when `+` is empty.
 > `M-w` with NO active region is a no-op (Emacs behaviour), not a Vim word-yank.
-> All kills/copies operate on the VISUAL selection and return to insert mode.
+> **Mode is never changed by these keys.** `C-y`, `C-w`, `M-w`, `C-k`, and
+> `M-SPC`/`C-u M-SPC`/`C-x M-SPC` leave the buffer in whatever mode you were in
+> (insert stays insert, terminal line mode stays line mode). They previously
+> called `stopinsert`, which made repeated presses alternate modes. Regression
+> spec: `yank never calls stopinsert`. The only mode change left is the region
+> itself: `M-SPC` starts charwise visual, and `M-w`/`C-w` end it.
 >
 > **Deactivated mark (implemented):** `C-SPC C-SPC` (set_deactivated_mark)
 > pushes point to the mark ring WITHOUT entering visual mode — pure mark set,

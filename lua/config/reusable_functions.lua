@@ -1350,8 +1350,9 @@ end
 --- kill-ring-save, M-w). With no region, copies the previous word.
 --- No-op in terminal buffers (normal! is not allowed from terminal job mode).
 function M.kill_ring_save()
-  if vim.bo.buftype == "terminal" then
-    vim.notify("kill-ring-save: not available in a terminal", vim.log.levels.INFO)
+  -- Char mode (`t`) is shell passthrough; line mode (`n`) is editable (Emacs term).
+  if vim.fn.mode() == "t" then
+    vim.notify("kill-ring-save: switch to line mode (C-c C-j) first", vim.log.levels.INFO)
     return
   end
   local m = vim.fn.mode()
@@ -1360,13 +1361,12 @@ function M.kill_ring_save()
     -- Emacs M-w with no active region copies nothing. Do NOT fall back to a Vim
     -- word-yank (`yb`), which would silently copy the previous word.
     vim.notify("kill-ring-save: no region active", vim.log.levels.INFO)
-    vim.cmd("startinsert")
     return
   end
+  -- Copy the region and end the selection (back to the mode we were in).
   vim.cmd("normal! y")
   vim.cmd("normal! \27")
   require("config.mark_actions").mirror_to_clipboard()
-  vim.cmd("startinsert")
 end
 
 return M

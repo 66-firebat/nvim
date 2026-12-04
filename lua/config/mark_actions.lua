@@ -253,9 +253,22 @@ end
 --- Terminal buffers cannot run `normal!` or re-enter normal mode from job mode
 --- (E5108). Mark/kill/yank are text-editing actions, so they are no-ops in a
 --- terminal. Returns true when the caller should stop.
+--- After an edit, return to insert ONLY for normal text buffers. In a terminal,
+--- `startinsert` enters terminal-job (char mode) and drops the user out of the
+--- line mode they chose, so a terminal stays in whatever mode it is in.
+local function restore_edit_mode()
+  if vim.bo.buftype ~= "terminal" then
+    vim.cmd("startinsert")
+  end
+end
+M.restore_edit_mode = restore_edit_mode
+
+-- Terminal CHAR mode (terminal-job, `t`) belongs to the shell: keys are sent to
+-- it, so these commands must not run. Terminal LINE mode (`n` inside a terminal)
+-- is an ordinary editable buffer, like Emacs term line mode, so they DO work.
 local function in_terminal()
-  if vim.bo.buftype == "terminal" then
-    vim.notify("mark/kill/yank: not available in a terminal", vim.log.levels.INFO)
+  if vim.fn.mode() == "t" then
+    vim.notify("mark/kill/yank: switch to line mode (C-c C-j) first", vim.log.levels.INFO)
     return true
   end
   return false
@@ -269,7 +282,6 @@ function M.set_mark()
   end
   M.local_push()
   M.global_push()
-  vim.cmd("stopinsert")
   if not in_visual() then
     vim.cmd("normal! v")
   end
@@ -283,7 +295,7 @@ function M.set_deactivated_mark()
   if in_visual() then
     vim.cmd("normal! \27")
   end
-  vim.cmd("startinsert")
+  restore_edit_mode()
 end
 
 --- Cancel the selection / deactivate the mark.  Emacs `keyboard-quit` (C-g).
@@ -292,7 +304,7 @@ function M.deactivate_mark()
   if in_visual() then
     vim.cmd("normal! \27")
   end
-  vim.cmd("startinsert")
+  restore_edit_mode()
 end
 
 -- =============================================================================
@@ -354,7 +366,6 @@ function M.jump_to_previous_mark()
     vim.notify("mark ring is empty", vim.log.levels.INFO)
     return
   end
-  vim.cmd("stopinsert")
   M._arm_repeat_pop()
 end
 
@@ -369,7 +380,6 @@ function M.jump_to_previous_global_mark()
     vim.notify("global mark ring is empty", vim.log.levels.INFO)
     return
   end
-  vim.cmd("stopinsert")
   M._arm_repeat_pop()
 end
 
@@ -402,7 +412,6 @@ function M.kill_region()
     vim.cmd("normal! db") -- no region: kill previous word
   end
   M.mirror_to_clipboard()
-  vim.cmd("startinsert")
 end
 
 --- Kill from point to the end of the current sentence (Emacs `kill-sentence`,
@@ -447,7 +456,7 @@ end
 --- directly, honoring its type (char/line/block).
 function M.yank()
   if in_terminal() then return end
-  vim.cmd("stopinsert")
+  -- No stopinsert/startinsert: the mode must never change (modeless rule).
   -- Read the SYSTEM clipboard (+) so text copied outside Neovim is reachable.
   -- The unnamed register "" does not refresh from external copies. Fall back to
   -- "" when the clipboard is empty (e.g. no provider, or nothing copied yet).
@@ -462,7 +471,6 @@ function M.yank()
   if content and #content > 0 and not (kind == "v" and content[1] == "") then
     pcall(vim.api.nvim_put, content, kind, true, true)
   end
-  vim.cmd("startinsert")
 end
 
 return M

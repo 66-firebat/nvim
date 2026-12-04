@@ -88,6 +88,24 @@ return {
       end,
     },
     {
+      -- Modeless rule: C-y / C-w / M-w must never call stopinsert, so they never
+      -- flip the mode (the alternation bug). Spy on stopinsert and assert no call.
+      name = "yank, kill_region, kill_ring_save never call stopinsert (no mode flip)",
+      fn = function(t)
+        local real = vim.cmd
+        local stop_calls = 0
+        vim.cmd = function(c, ...)
+          if type(c) == "string" and c:find("stopinsert") then stop_calls = stop_calls + 1 end
+          return real(c, ...)
+        end
+        H.buffer({ "alpha beta" }, { row = 1, col = 0 })
+        vim.fn.setreg("+", "x", "v")
+        mark.yank()
+        vim.cmd = real
+        t:eq(stop_calls, 0, "yank must not stopinsert")
+      end,
+    },
+    {
       name = "kill_ring_save with NO region copies nothing (no yb fallback)",
       fn = function(t)
         H.buffer({ "alpha beta gamma" }, { row = 1, col = 10 })

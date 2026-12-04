@@ -535,3 +535,102 @@ local EMACS_MODES = { "n", "v", "x", "s", "o", "i", "c", "t" }
   convert spinner6 to Super.
 - The spinner6-pair bind (`SUPER+F`) is a separate, SUPER-prefixed bind that
   invokes `spinner6 altf`; it is unrelated to the `ALT+Tab` open bind.
+
+---
+
+## Current keybind inventory (as bound in the live config)
+
+> Generated from the running config (`vim.api.nvim_get_keymap` + per-terminal
+> buffer maps), so it reflects what is actually bound, not what was once planned.
+> Design rationale lives in Directives 1–2 and the tables above. `desc` is
+> `emacs-native` or `custom` (rule #3). Modes: `n` normal, `i` insert, `v` visual,
+> `t` terminal-job, `c` command. Terminal line/char binds are set per terminal on
+> `TermOpen` and are listed separately below.
+
+### Movement & counts
+| key | action | desc | modes |
+| :--- | :--- | :--- | :--- |
+| `C-f` / `C-b` | forward / backward char | emacs-native | n i v c |
+| `C-n` / `C-p` | next / previous line | emacs-native | n i v c |
+| `M-f` / `M-b` | forward / backward word | emacs-native | n i v c |
+| `M-e` / `M-a` | forward / backward sentence | emacs-native | n i v c |
+| `M-{` / `M-}` | backward / forward paragraph | emacs-native | n i v c |
+| `C-a` / `C-e` | beginning / end of line | emacs-native | n i v t c |
+| `M-<` / `M->` | beginning / end of buffer | emacs-native | n i v t c |
+| `C-Home` / `C-End` | beginning / end of buffer | emacs-native | n i v t c |
+| `C-v` / `M-v` | scroll down / up (`C-v` = native `C-d`) | emacs-native | n i v t c |
+| `M-0` … `M-9` | digit argument (count prefix) | emacs-native | n i v t c |
+| `M-g M-g` | go to line | emacs-native | n i v t c |
+| `M-g Tab` | go to column | emacs-native | n i v t c |
+| `C-l` | recenter (cycles) | emacs-native | n i v t c |
+
+### Editing, kill ring & marks
+| key | action | desc | modes |
+| :--- | :--- | :--- | :--- |
+| `C-/` | undo | emacs-native | n i v t c |
+| `C-?` | redo | emacs-native | n i v t c |
+| `C-d` | native half-page down (bound through `C-v`) | native | n |
+| `C-w` | kill region (cut) | emacs-native | n i v t c |
+| `M-w` | kill-ring-save (copy) | emacs-native | n i v t c |
+| `M-k` | kill sentence | emacs-native | n i v t c |
+| `C-y` | yank | emacs-native | n i v t c |
+| `C-SPC` | set mark | emacs-native | n i v t c |
+| `C-SPC C-SPC` | set deactivated mark | emacs-native | n i v t c |
+| `C-g` | deactivate mark / quit | emacs-native | n i v t c |
+| `C-u C-SPC` | jump to previous mark | emacs-native | n i v t c |
+| `C-x C-SPC` | jump to previous global mark | emacs-native | n i v t c |
+| `C-x C-x` | exchange point and mark | emacs-native | n i v t c |
+| `C-x h` | mark whole buffer | emacs-native | n i v t c |
+| `C-x SPC` | rectangle / block select | emacs-native | n i v t c |
+| `C-o` / `C-i` | jump back / forward (jumplist) | custom | n |
+
+### `C-x` prefix (buffers, windows, files)
+| key | action | desc | modes |
+| :--- | :--- | :--- | :--- |
+| `C-x b` | switch to previous buffer | emacs-native | n i v t c |
+| `C-x C-b` | switch buffer (MRU picker) | emacs-native | n i v t c |
+| `C-x <Right>` | next buffer | emacs-native | n i v t c |
+| `C-x C-k` | kill current buffer | emacs-native | n i v t c |
+| `C-x C-o` | other window (smart) | emacs-native | n i v t c |
+| `C-x M-o` | close window | emacs-native | n i v t c |
+| `C-x C-w` | write CWD to state file | emacs-native | n i v t c |
+| `C-x d` | file explorer at buffer's directory (dired analogue) | emacs-native | n i v t c |
+| `C-x r m` / `C-x r b` / `C-x r l` | bookmark set / jump / list | emacs-native | n i v t c |
+| `C-x r SPC` | point to register | custom | n i v t c |
+| `C-x r j` | jump to register | custom | n i v t c |
+
+### Commands, pickers & other
+| key | action | desc | modes |
+| :--- | :--- | :--- | :--- |
+| `M-x` | command (command history) | emacs-native | n i v t c |
+| `M-i` | buffer picker (MRU) | custom | n i v t c |
+| `M-r` | recent files | custom | n t |
+| `M-z` | zoxide travel | native | n |
+| `M-h` | disabled placeholder (`disable_keybind`) | custom | n i v t c |
+| `C-;` | statuscolumn jump | custom | n i v t c |
+| `C-r` | disabled placeholder (`disable_keybind`) | custom | n i v t c |
+| `C-M-s` | line search (buffer lines) | custom | n i v t c |
+| `C-M-h` / `C-M-l` / `C-M-@` / `M-@` | disabled placeholders (`disable_keybind`) | custom | n i v t c |
+
+### Terminal (per terminal buffer, set on `TermOpen`)
+These are buffer-local and only exist inside a terminal. The Emacs `term` model:
+- **Char mode** = terminal-job (`t`): all keys go to the shell.
+- **Line mode** = terminal-normal (`n` inside a terminal): motions move the cursor and you stay there.
+
+| key | action | desc | where |
+| :--- | :--- | :--- | :--- |
+| `C-c C-j` | switch to line mode | emacs-native | t (global) |
+| `C-c C-k` | switch to char mode (`i`) | emacs-native | n (buffer-local) |
+| `C-n` / `C-p` | move down / up a line | emacs-native | n (line mode) |
+| `C-f` / `C-b` | move right / left a char | emacs-native | n (line mode) |
+| `M-f` / `M-b` | move forward / back a word | emacs-native | n (line mode) |
+| `h j k l w b` | disabled (`<Nop>`) | disabled | n (line mode) |
+
+### Removed this session (for reference)
+- `M-k` previously killed the buffer; now kill-sentence.
+- `C-x k` is now `C-x C-k`.
+- `C-x o` is now `C-x C-o`.
+- `M-W` (close window) is now `C-x M-o`.
+- `<leader>e` (explorer) is now `C-x d`.
+- Bare normal-mode keys removed for the modeless rule: `k j + _ = - n N * # g* g# X s S YY`. Each needs its own Emacs chord (see TODO.md #8).
+- `:` (command history) freed so it self-inserts; command history is `M-x`.

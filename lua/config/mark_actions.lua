@@ -250,7 +250,19 @@ end
 
 --- Set the mark and activate the region: push to local + global rings and enter
 --- charwise visual mode at point.  Emacs `set-mark-command` (C-SPC).
+--- Terminal buffers cannot run `normal!` or re-enter normal mode from job mode
+--- (E5108). Mark/kill/yank are text-editing actions, so they are no-ops in a
+--- terminal. Returns true when the caller should stop.
+local function in_terminal()
+  if vim.bo.buftype == "terminal" then
+    vim.notify("mark/kill/yank: not available in a terminal", vim.log.levels.INFO)
+    return true
+  end
+  return false
+end
+
 function M.set_mark()
+  if in_terminal() then return end
   -- Repeat-pop: a `C-SPC` immediately after a `C-u C-SPC` continues walking.
   if M._consume_repeat_pop() then
     return M.jump_to_previous_mark()
@@ -265,6 +277,7 @@ end
 
 --- Set the mark WITHOUT activating the region.  Emacs `C-SPC C-SPC`.
 function M.set_deactivated_mark()
+  if in_terminal() then return end
   M.local_push()
   M.global_push()
   if in_visual() then
@@ -275,6 +288,7 @@ end
 
 --- Cancel the selection / deactivate the mark.  Emacs `keyboard-quit` (C-g).
 function M.deactivate_mark()
+  if in_terminal() then return end
   if in_visual() then
     vim.cmd("normal! \27")
   end
@@ -287,6 +301,7 @@ end
 
 --- Exchange point and mark.  Emacs `exchange-point-and-mark` (C-x C-x).
 function M.exchange_point_and_mark()
+  if in_terminal() then return end
   if in_visual() then
     vim.cmd("normal! o") -- swap the two ends
   else
@@ -304,6 +319,7 @@ end
 --- Emacs: jumping to a mark records to the `evil-jump` list.
 --- Used by the `'` / `"` mark jumps AND by the `C-x r j` register jump.
 function M.jump_to_mark(mode)
+  if in_terminal() then return end
   -- Read the target mark character (a-z / A-Z).
   local ch = vim.fn.nr2char(vim.fn.getchar())
   if ch == "\27" or ch == "" then
@@ -329,6 +345,7 @@ end
 --- Walk the LOCAL mark ring back one step.  Emacs `C-u C-SPC`: jumps WITHOUT
 --- highlighting.  Arms repeat-pop so an immediately-following `C-SPC` continues.
 function M.jump_to_previous_mark()
+  if in_terminal() then return end
   if in_visual() then
     vim.cmd("normal! \27")
   end
@@ -343,6 +360,7 @@ end
 
 --- Walk the GLOBAL mark ring back one step across buffers.  Emacs `C-x C-SPC`.
 function M.jump_to_previous_global_mark()
+  if in_terminal() then return end
   if in_visual() then
     vim.cmd("normal! \27")
   end
@@ -366,6 +384,7 @@ end
 --- Kill (cut) the active region: yank to the kill ring AND delete it.
 --- Emacs `kill-region` (C-w).
 function M.kill_region()
+  if in_terminal() then return end
   if in_visual() then
     vim.cmd("normal! d") -- yanks (TextYankPost -> ring) + deletes
   else
@@ -378,6 +397,7 @@ end
 --- M-k). Yanks to the kill ring and deletes. Runs inside the window so the
 --- current mode (insert/terminal/normal) is left untouched (modeless rule).
 function M.kill_sentence()
+  if in_terminal() then return end
   vim.api.nvim_win_call(0, function()
     -- `d)` deletes from the cursor up to (not including) the next sentence
     -- start. At the very end of a sentence this is a no-op, matching Emacs.
@@ -388,6 +408,7 @@ end
 --- Save the active region to the kill ring WITHOUT deleting it.
 --- Emacs `kill-ring-save` (M-w).
 function M.kill_ring_save()
+  if in_terminal() then return end
   if in_visual() then
     vim.cmd("normal! y")
     vim.cmd("normal! \27")
@@ -401,6 +422,7 @@ end
 --- The unnamed register holds the most recent kill (the ring head); paste it
 --- directly, honoring its type (char/line/block).
 function M.yank()
+  if in_terminal() then return end
   vim.cmd("stopinsert")
   local content = vim.fn.getreg('"', 1, true)
   local regtype = vim.fn.getregtype('"')

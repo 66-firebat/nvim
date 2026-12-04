@@ -163,12 +163,21 @@ local LINE_MOTIONS = {
   ["<C-n>"] = "j", ["<C-p>"] = "k", ["<C-f>"] = "l", ["<C-b>"] = "h",
   ["<M-f>"] = "w", ["<M-b>"] = "b",
 }
+-- Vim motion keys are DISABLED in terminal line mode (no-op), so the Emacs
+-- motions are the only cursor movement there. Letters are still typed in char
+-- mode (C-c C-k).
+local VIM_MOTION_KEYS = { "h", "j", "k", "l", "w", "b" }
 vim.api.nvim_create_autocmd("TermOpen", {
   group = vim.api.nvim_create_augroup("TermLineMotions", { clear = true }),
   callback = function(ev)
     for lhs, motion in pairs(LINE_MOTIONS) do
       vim.keymap.set("n", lhs, motion, {
         buffer = ev.buf, remap = false, silent = true, desc = "emacs-native: line-mode motion",
+      })
+    end
+    for _, lhs in ipairs(VIM_MOTION_KEYS) do
+      vim.keymap.set("n", lhs, "<Nop>", {
+        buffer = ev.buf, silent = true, desc = "disabled in terminal line mode",
       })
     end
   end,

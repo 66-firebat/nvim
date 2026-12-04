@@ -166,7 +166,9 @@ local LINE_MOTIONS = {
 -- Vim motion keys are DISABLED in terminal line mode (no-op), so the Emacs
 -- motions are the only cursor movement there. Letters are still typed in char
 -- mode (C-c C-k).
-local VIM_MOTION_KEYS = { "h", "j", "k", "l", "w", "b" }
+-- `i` is a Vim insert-entry key, not an Emacs one; in line mode it would drop
+-- into char mode. Disabled here; char mode is entered with C-c C-k.
+local VIM_MOTION_KEYS = { "h", "j", "k", "l", "w", "b", "i" }
 vim.api.nvim_create_autocmd("TermOpen", {
   group = vim.api.nvim_create_augroup("TermLineMotions", { clear = true }),
   callback = function(ev)
@@ -343,6 +345,14 @@ map(EMACS_MODES, "<C-a>", "<Home>", { desc = "emacs-native" })
 map(EMACS_MODES, "<C-e>", "<End>", { desc = "emacs-native" })
 map(EMACS_MODES, "<M-<>", "<Cmd>normal! gg<CR>", { desc = "emacs-native" })
 map(EMACS_MODES, "<M->>", "<Cmd>normal! G<CR>", { desc = "emacs-native" })
+-- C-k = Emacs kill-line (delete to end of line; a second press kills the newline).
+map(EMACS_MODES, "<C-k>", MA.kill_line, { desc = "emacs-native" })
+
+-- Bare G / gg are native Vim and are not part of the Emacs model: disabled in
+-- every mode. Emacs beginning/end of buffer stays on M-< / M-> and C-Home/C-End.
+map(EMACS_MODES, "G", M.disable_keybind, { desc = "custom" })
+map(EMACS_MODES, "gg", M.disable_keybind, { desc = "custom" })
+
 map(EMACS_MODES, "<C-Home>", "<Cmd>normal! gg<CR>", { desc = "emacs-native" })
 map(EMACS_MODES, "<C-End>", "<Cmd>normal! G<CR>", { desc = "emacs-native" })
 map(NON_TERM_MODES, "<M-f>", M.oneshot("w"), { desc = "emacs-native", expr = true })

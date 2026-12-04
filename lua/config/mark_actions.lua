@@ -406,6 +406,30 @@ function M.kill_sentence()
 end
 
 
+--- Kill from point to end of line (Emacs `kill-line`, C-k).
+--- Press 1: deletes text up to (not including) the newline, keeps the newline.
+--- Press 2 (cursor already at end of line): deletes the newline, joining the
+--- next line up.  Killed text goes to the kill ring via TextYankPost.
+--- Runs inside the window so the current mode is left untouched (modeless rule).
+function M.kill_line()
+  if in_terminal() then return end
+  vim.api.nvim_win_call(0, function()
+    local line = vim.api.nvim_get_current_line()
+    local col = vim.api.nvim_win_get_cursor(0)[2]
+    -- Normal-mode cursor sits ON the last char, so "at end of line" means
+    -- there is nothing after the cursor: col >= #line - 1 (empty lines too).
+    local at_eol = col >= #line - 1
+    if not at_eol then
+      -- Delete from cursor to end of line, keeping the newline.
+      vim.cmd("normal! d$")
+    elseif vim.fn.line(".") < vim.fn.line("$") then
+      -- At end of line: `gJ` joins the next line with NO inserted space
+      -- (`J` adds one) and removes the newline, so it is killed too.
+      vim.cmd("normal! gJ")
+    end
+  end)
+end
+
 --- Yank (paste) the most recent kill-ring entry.  Emacs `yank` (C-y).
 --- The unnamed register holds the most recent kill (the ring head); paste it
 --- directly, honoring its type (char/line/block).

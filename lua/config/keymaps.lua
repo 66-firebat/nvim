@@ -407,6 +407,9 @@ map(EMACS_MODES, "<C-x><Space>", M.visual_block_mode, { desc = "emacs-native", s
 --  Table 1c — mark & kill-ring
 -- -----------------------------------------------------------------------------
 map(EMACS_MODES, "<C-SPC>", MA.set_mark, { desc = "emacs-native" })
+-- Most terminals (incl. Ghostty) send Ctrl-Space as the NUL byte, which Neovim
+-- reads as <C-@>, not <C-Space>. Bind it too, or C-SPC silently does nothing.
+map(EMACS_MODES, "<C-@>", MA.set_mark, { desc = "emacs-native" })
 map(EMACS_MODES, "<C-SPC><C-SPC>", MA.set_deactivated_mark, { desc = "emacs-native" })
 map(EMACS_MODES, "<C-g>", MA.deactivate_mark, { desc = "emacs-native" })
 map(EMACS_MODES, "<C-x><C-x>", MA.exchange_point_and_mark, { desc = "emacs-native" })

@@ -61,7 +61,7 @@ different agent (nvim config vs. Hyprland config).
 ### `C-SPC` prefix (mark)
 | key | action | desc | modes |
 | :--- | :--- | :--- | :--- |
-| `C-SPC` | set mark | emacs-native | n i v t c |
+| `C-SPC` (also sent as NUL `<C-@>` by most terminals) | set mark / start region | emacs-native | n i v t c |
 | `C-SPC C-SPC` | set deactivated mark | emacs-native | n i v t c |
 
 ### `C-u` prefix

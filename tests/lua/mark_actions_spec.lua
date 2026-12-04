@@ -73,6 +73,16 @@ return {
       end,
     },
     {
+      name = "C-SPC as the NUL byte (<C-@>) enters visual mode (terminal sends NUL)",
+      fn = function(t)
+        pcall(require, "config.keymaps")
+        H.buffer({ "hello world" }, { row = 1, col = 0 })
+        vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes("<C-@>", true, true, true), "mtx", false)
+        t:eq(vim.fn.mode(), "v", "NUL byte starts the region")
+        vim.cmd("normal! \27")
+      end,
+    },
+    {
       name = "kill_ring_save with NO region copies nothing (no yb fallback)",
       fn = function(t)
         H.buffer({ "alpha beta gamma" }, { row = 1, col = 10 })

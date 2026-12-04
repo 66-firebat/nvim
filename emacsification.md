@@ -166,7 +166,7 @@ local EMACS_MODES = { "n", "v", "x", "s", "o", "i", "c", "t" }
 | emacs-keybind | action | nvim-keybind |
 | :--- | :--- | :--- |
 | `C-x b` | switch to previous buffer | `map(EMACS_MODES, "<C-x>b", M.switch_to_prev_buffer, { desc = "emacs-native", silent = true })` |
-| `C-x o` | switch to other window | `map(EMACS_MODES, "<C-x>o", M.smart_other_window, { desc = "emacs-native", silent = true })` |
+| `C-x C-o` | switch to other window (smart: split if one window) | `map(EMACS_MODES, "<C-x><C-o>", M.smart_other_window, { desc = "emacs-native", silent = true })` |
 | `C-x C-b` | switch to buffer (MRU picker) | `map(EMACS_MODES, "<C-x><C-b>", function() require("config.mru").pick_buffers() end, { desc = "emacs-native", silent = true })` |
 | `C-x d` | dired analogue: file explorer at current buffer's directory (was `<leader>e`) | `map(EMACS_MODES, "<C-x>d", function() ... Snacks.explorer({ cwd = vim.b.osc7_dir }) ... end, { desc = "emacs-native", silent = true })` |
 | `C-x k` | kill current buffer (was `M-k`) | `map(EMACS_MODES, "<C-x>k", kill_current_buffer, { desc = "emacs-native", silent = true })` |

@@ -386,7 +386,7 @@ map(EMACS_MODES, "<C-x>d", function()
   end
 end, { desc = "emacs-native", silent = true })
 map(EMACS_MODES, "<C-x>b", M.switch_to_prev_buffer, { desc = "emacs-native", silent = true })
-map(EMACS_MODES, "<C-x>o", M.smart_other_window, { desc = "emacs-native", silent = true })
+map(EMACS_MODES, "<C-x><C-o>", M.smart_other_window, { desc = "emacs-native", silent = true })
 map(EMACS_MODES, "<C-x><C-b>", function() require("config.mru").pick_buffers() end, { desc = "emacs-native", silent = true })
 map(EMACS_MODES, "<C-x><C-w>", M.write_cwd, { desc = "emacs-native", silent = true })
 map(EMACS_MODES, "<C-x>h", M.mark_whole_buffer, { desc = "emacs-native", silent = true })

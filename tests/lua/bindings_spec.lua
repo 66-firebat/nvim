@@ -73,7 +73,7 @@ return {
 
     -- Table 1b — C-x prefix
     expect_map("C-x b prev buffer", "<C-x>b"),
-    expect_map("C-x o other window", "<C-x>o"),
+    expect_map("C-x C-o other window", "<C-x><C-o>"),
     expect_map("C-x C-b buffer picker", "<C-x><C-b>"),
     expect_map("C-x C-w write cwd", "<C-x><C-w>"),
     expect_map("C-x d explorer (dired)", "<C-x>d"),

@@ -41,7 +41,7 @@ different agent (nvim config vs. Hyprland config).
 | `C-w` | kill region (cut); copies to the kill ring AND the system clipboard (`+`) | emacs-native | n i v t c |
 | `M-w` | kill-ring-save (copy); needs an active region, otherwise a no-op; mirrors to `+` | emacs-native | n i v t c |
 | `M-k` | kill sentence | emacs-native | n i v t c |
-| `C-y` | yank; pastes the SYSTEM clipboard (`+`), falls back to the unnamed register | emacs-native | n i v t c |
+| `C-y` | yank; pastes the SYSTEM clipboard (`+`), falls back to the unnamed register. In terminal char mode it is sent to the shell as input (mode unchanged) | emacs-native | n i v t c |
 | `C-k` | kill to end of line (press 1 keeps newline; press 2 at EOL joins next line, no space); killed text goes to the kill ring | emacs-native | n i v t c |
 | `C-/` | undo | emacs-native | n i v t c |
 | `C-?` | redo | emacs-native | n i v t c |
@@ -480,7 +480,10 @@ local EMACS_MODES = { "n", "v", "x", "s", "o", "i", "c", "t" }
 > keys (`h`, `j`, `k`, `l`, `w`, `b`, `e`, `ge`, `0`, `$`, `^`, `g_`, `gg`,
 > `G`, `{`, `}`, `(`, `)`, `f`, `t`, `F`, `T`, …) are **not bound at all**. In
 > insert mode they simply self-insert their own character — exactly Emacs's
-> behaviour. There is NO `disable_keybind` "neutralize" layer for motions.
+> behaviour. Exception: `G` and `gg` ARE disabled (`disable_keybind`) in every
+> mode EXCEPT terminal char mode (`NON_TERM_MODES`), so they still reach the
+> shell there. `disable_keybind(modes)` takes the mode list explicitly and errors
+> if it is missing.
 >
 > The old "disabled Vim binds" table is removed. `disable_keybind` remains in
 > `reusable_functions.lua` only for keys we *explicitly* choose to disable for
@@ -502,7 +505,7 @@ local EMACS_MODES = { "n", "v", "x", "s", "o", "i", "c", "t" }
 | Visual selection | `v` / `V` / `C-v` | set mark + region | see Table 1c `C-SPC` (`MA.set_mark`) |
 | Undo | `u` | `C-/` undo (linear) | `map(EMACS_MODES, "<C-/>", function() vim.cmd("stopinsert"); vim.cmd("undo"); vim.cmd("startinsert") end, { desc = "emacs-native" })` |
 | Redo | `C-r` | `C-?` redo (linear) | `map(EMACS_MODES, "<C-?>", function() vim.cmd("stopinsert"); vim.cmd("redo"); vim.cmd("startinsert") end, { desc = "emacs-native" })` |
-| Delete char | `x` | `C-d` (delete char forward) | `map(EMACS_MODES, "<C-d>", function() vim.cmd("stopinsert"); vim.cmd("normal! x"); vim.cmd("startinsert") end, { desc = "emacs-native" })` |
+| Delete char | `x` | `C-d` (delete char forward, mode unchanged) | `map(EMACS_MODES, "<C-d>", function() vim.api.nvim_win_call(0, function() vim.cmd("normal! x") end) end, { desc = "emacs-native" })` |
 | Replace char | `r` | DROPPED (typing overwrites; `r` self-inserts) | *N/A — dropped* |
 | Repeat last | `.` | DROPPED (Emacs has no dot-repeat; `.` self-inserts) | *N/A — dropped* |
 | Macros | `q` / `@` | keyboard macros `C-x (` / `C-x )` / `C-x e` | *DEFERRED — see TODO.md; nvim forbids `q`/`@` remap, needs a custom `vim.on_key` recorder* |

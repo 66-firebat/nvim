@@ -1081,8 +1081,15 @@ end
 --- "Disable" a keybind: notify that this binding is intentionally disabled and
 --- do nothing else.  Used to neutralize retired Vim-motion keys so they are
 --- not silently lost — the notification makes the intent explicit.
-function M.disable_keybind()
-  vim.notify("keybind-disabled", vim.log.levels.INFO, { title = "emacsification" })
+--- `modes` is REQUIRED: the list of modes the disable applies to. Callers must
+--- pass a list that excludes "t" when the key belongs to the shell in terminal
+--- char mode (e.g. G / gg), so the key still reaches the shell there.
+--- Returns the mapping callback; use it as: map(modes, lhs, M.disable_keybind(modes)).
+function M.disable_keybind(modes)
+  assert(type(modes) == "table" and #modes > 0, "disable_keybind: modes list required")
+  return function()
+    vim.notify("keybind-disabled", vim.log.levels.INFO, { title = "emacsification" })
+  end
 end
 
 --- Switch to the previously edited buffer (native `buffer #`).

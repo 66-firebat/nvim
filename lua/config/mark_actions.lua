@@ -454,20 +454,33 @@ end
 --- Yank (paste) the most recent kill-ring entry.  Emacs `yank` (C-y).
 --- The unnamed register holds the most recent kill (the ring head); paste it
 --- directly, honoring its type (char/line/block).
-function M.yank()
-  if in_terminal() then return end
-  -- No stopinsert/startinsert: the mode must never change (modeless rule).
-  -- Read the SYSTEM clipboard (+) so text copied outside Neovim is reachable.
-  -- The unnamed register "" does not refresh from external copies. Fall back to
-  -- "" when the clipboard is empty (e.g. no provider, or nothing copied yet).
-  local reg = '+'
+--- The text C-y should paste, and its register type: system clipboard (+)
+--- first, then the unnamed reg. Returns content (list of lines), kind (v/V/block).
+local function yank_source()
+  local reg = "+"
   local content = vim.fn.getreg(reg, 1, true)
   if not content or #content == 0 or (#content == 1 and content[1] == "") then
     reg = '"'
     content = vim.fn.getreg(reg, 1, true)
   end
-  local regtype = vim.fn.getregtype(reg)
-  local kind = regtype:sub(1, 1)
+  return content, vim.fn.getregtype(reg):sub(1, 1)
+end
+
+function M.yank()
+  -- Terminal CHAR mode: the paste goes to the SHELL as typed input (chansend),
+  -- not into the buffer. The mode does not change.
+  if vim.fn.mode() == "t" then
+    local job = vim.b.terminal_job_id
+    local content = yank_source()
+    local text = table.concat(content, "\n")
+    if job and #text > 0 then
+      vim.api.nvim_chan_send(job, text)
+    end
+    return
+  end
+  if in_terminal() then return end
+  -- No stopinsert/startinsert: the mode must never change (modeless rule).
+  local content, kind = yank_source()
   if content and #content > 0 and not (kind == "v" and content[1] == "") then
     pcall(vim.api.nvim_put, content, kind, true, true)
   end

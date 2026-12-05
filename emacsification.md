@@ -50,7 +50,8 @@ different agent (nvim config vs. Hyprland config).
 | `M-i` | buffer picker (MRU) | custom | n i v t c |
 | `M-r` | recent files | custom | n t |
 | `M-z` | zoxide travel | custom | n |
-| `M-t` / `M-T` | terminal / terminal in vsplit | custom | n t |
+| `C-c C-t` | open a terminal (moved from `M-t`) | emacs-native | n i v t c |
+| `M-T` | terminal in vsplit | custom | n t |
 | `M-h` | disabled placeholder | disabled | n i v t c |
 | `M-@` | disabled placeholder (mark word) | disabled | n i v t c |
 | `C-r` | disabled placeholder | disabled | n i v t c |

@@ -78,6 +78,10 @@ return {
     bound("C-x M-o close window -> M.smart_close_window", "<C-x><M-o>", { "n", "i" }, "emacs-native", R.smart_close_window),
     unbound("M-W is no longer bound (replaced by C-x M-o)", "<M-W>", "n"),
 
+    -- Terminal spawn (moved from M-t) ---------------------------------------
+    bound("C-c C-t opens a terminal -> M.spawn_terminal", "<C-c><C-t>", ALL, "emacs-native", R.spawn_terminal),
+    unbound("M-t is no longer bound in normal mode (moved to C-c C-t)", "<M-t>", "n"),
+
     -- Kill sentence / marks -------------------------------------------------
     bound("M-k kill-sentence -> MA.kill_sentence", "<M-k>", { "n", "i" }, "emacs-native", MA.kill_sentence),
     bound("C-w kill-region -> MA.kill_region", "<C-w>", { "n", "i" }, "emacs-native", MA.kill_region),

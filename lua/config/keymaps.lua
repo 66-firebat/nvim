@@ -217,8 +217,7 @@ vim.api.nvim_create_autocmd("TermOpen", {
 -- Opens a vsplit terminal (current buffer left, terminal right).
 map({ "n", "t" }, "<M-T>", M.terminal_vsplit, { desc = "Terminal in vsplit (right)" })
 
--- Opens a terminal (Emacs M-t).
-map({ "n", "t" }, "<M-t>", M.spawn_terminal, { desc = "Terminal" })
+-- Opens a terminal (C-c C-t).
 
 -- NOTE (emacsification): <M-w> smart-other-window moved to C-x o (Table 1b);
 -- M-w is now Emacs kill-ring-save (copy region). Old binding removed.
@@ -408,6 +407,8 @@ map(EMACS_MODES, "<C-x><Space>", M.visual_block_mode, { desc = "emacs-native", s
 -- -----------------------------------------------------------------------------
 -- Set mark. Moved from C-SPC: the terminal sends Ctrl-Space as NUL (^@), which
 -- Neovim never dispatches to a mapping (verified: set_mark called 0 times).
+-- Open a terminal (moved from M-t). Below EMACS_MODES: load-order requirement.
+map(EMACS_MODES, "<C-c><C-t>", M.spawn_terminal, { desc = "emacs-native" })
 map(EMACS_MODES, "<M-Space>", MA.set_mark, { desc = "emacs-native" })
 map(EMACS_MODES, "<M-Space><M-Space>", MA.set_deactivated_mark, { desc = "emacs-native" })
 map(EMACS_MODES, "<C-g>", MA.deactivate_mark, { desc = "emacs-native" })

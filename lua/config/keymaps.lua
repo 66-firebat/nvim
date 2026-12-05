@@ -227,9 +227,6 @@ map({ "n", "t" }, "<M-T>", M.terminal_vsplit, { desc = "Terminal in vsplit (righ
 
 -- Buffer picker (Alt-i) — global MRU order + MRU ranks, shared with the tab
 -- bar.  Lives in config/mru.lua so the numbering stays in one place.
-map({ "n", "t" }, "<M-i>", function()
-  require("config.mru").pick_buffers()
-end, { desc = "Buffers (MRU)" })
 
 -- Recent files (Alt-r) — also available in terminal mode.
 map({ "n", "t" }, "<M-r>", function()
@@ -377,7 +374,7 @@ map(EMACS_MODES, "<C-M-l>", M.disable_keybind(EMACS_MODES), { desc = "custom" })
 map(EMACS_MODES, "<C-r>", M.disable_keybind(EMACS_MODES), { desc = "custom" })
 map(EMACS_MODES, "<C-s>", function() require("flash").jump() end, { desc = "emacs-native" })
 map(EMACS_MODES, "<C-M-s>", M.search_line_jump, { desc = "custom" })
-map(EMACS_MODES, "<M-i>", function() require("config.mru").pick_buffers() end, { desc = "custom" })
+map(EMACS_MODES, "<C-c><C-i>", function() require("config.mru").pick_buffers() end, { desc = "emacs-native" })
 map(EMACS_MODES, "<C-;>", function() require("config.statuscolumn").jump() end, { desc = "custom" })
 
 -- -----------------------------------------------------------------------------

@@ -81,6 +81,17 @@ return {
     -- Terminal spawn (moved from M-t) ---------------------------------------
     bound("C-c C-t opens a terminal -> M.spawn_terminal", "<C-c><C-t>", ALL, "emacs-native", R.spawn_terminal),
     unbound("M-t is no longer bound in normal mode (moved to C-c C-t)", "<M-t>", "n"),
+    unbound("M-i is no longer bound (moved to C-c C-i)", "<M-i>", "n"),
+    unbound("M-i is no longer bound in terminal mode either", "<M-i>", "t"),
+    -- buffer picker: identity check would need the MRU fn; mode + desc is enforced
+    { name = "C-c C-i is bound in all modes (buffer picker)", fn = function(t)
+        pcall(require, "config.keymaps")
+        for _, mode in ipairs(ALL) do
+          local m = vim.fn.maparg("<C-c><C-i>", mode, false, true)
+          t:truthy(m.lhs, "C-c C-i not mapped in "..mode)
+          t:eq(m.desc, "emacs-native", "C-c C-i desc in "..mode)
+        end
+    end },
 
     -- Kill sentence / marks -------------------------------------------------
     bound("M-k kill-sentence -> MA.kill_sentence", "<M-k>", { "n", "i" }, "emacs-native", MA.kill_sentence),

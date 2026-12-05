@@ -729,7 +729,7 @@ end
 
 --- Spawn a terminal.  (The old fixed `1  terminal` / `2  terminal` index and
 --- `b:numbered_terminal_index` tag were removed: everything is now MRU-ranked
---- on the fly — the tab bar and <M-i> picker show `MRU.rank` + the foreground
+--- on the fly — the tab bar and <C-c C-i> picker show `MRU.rank` + the foreground
 --- program — so a second, independent terminal numbering provided no value and
 --- leaked a stale `term://N` digit into search.  The cwd resolution and the
 --- `cd … && exec $SHELL` spawn below are still needed and kept.)

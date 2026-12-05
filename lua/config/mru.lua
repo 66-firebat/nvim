@@ -4,7 +4,7 @@
 --  Ports the `focusHistory` model from git_repositories/spinner6
 --  (`shell.qml` + `lib/spinner6-core.js`): ONE MRU-first ordered array of
 --  buffers, where an item's INDEX in that array *is* the number shown in the
---  tab bar and in the <M-i> picker.
+--  tab bar and in the <C-c C-i> picker.
 --
 --  Properties (agreed in the design Q&A — see emacs-to-nvim.md §8b):
 --    * Numbers are STRICTLY 1-based array positions.  No gaps.  Removing an
@@ -538,7 +538,7 @@ end
 
 --- Display name for a terminal buffer: "<prog>:<cwd-basename>"
 --- (e.g. "bash:nvim").  Falls back to just the program when the cwd can't be
---- resolved.  Used by BOTH the tabline (tabs.lua) and the <M-i> buffer picker.
+--- resolved.  Used by BOTH the tabline (tabs.lua) and the <C-c C-i> buffer picker.
 ---@param bufnr integer
 ---@return string
 function M.terminal_name(bufnr)
@@ -616,7 +616,7 @@ function M.setup()
 end
 
 -- =============================================================================
---  §6  Buffer picker (<M-i>) — global MRU order + MRU ranks
+--  §6  Buffer picker (<C-c C-i>) — global MRU order + MRU ranks
 -- =============================================================================
 
 --- Short display name for a buffer, mirroring the tab-bar naming rule so the

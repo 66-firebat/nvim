@@ -47,7 +47,7 @@ different agent (nvim config vs. Hyprland config).
 | `C-?` | redo | emacs-native | n i v t c |
 | `C-g` | deactivate mark / quit | emacs-native | n i v t c |
 | `M-x` | command (command history) | emacs-native | n i v t c |
-| `M-i` | buffer picker (MRU) | custom | n i v t c |
+| `C-c C-i` | buffer picker (MRU) (moved from `M-i`) | emacs-native | n i v t c |
 | `M-r` | recent files | custom | n t |
 | `M-z` | zoxide travel | custom | n |
 | `C-c C-t` | open a terminal (moved from `M-t`) | emacs-native | n i v t c |
@@ -276,7 +276,7 @@ local EMACS_MODES = { "n", "v", "x", "s", "o", "i", "c", "t" }
 | `C-s` | incremental search forward (flash) | `emacs-native` | `map(EMACS_MODES, "<C-s>", function() require("flash").jump() end, { desc = "emacs-native" })` |
 | `C-r` | incremental search backward (disabled) | `custom` | `map(EMACS_MODES, "<C-r>", M.disable_keybind, { desc = "custom" })` |
 | `C-M-s` | search current buffer lines (Snacks lines picker) | `custom` | `map(EMACS_MODES, "<C-M-s>", M.search_line_jump, { desc = "custom" })` |
-| `M-i` | buffer picker (MRU) | `custom` | `map(EMACS_MODES, "<M-i>", function() require("config.mru").pick_buffers() end, { desc = "custom" })` |
+| `C-c C-i` | buffer picker (MRU) | `emacs-native` | `map(EMACS_MODES, "<C-c><C-i>", function() require("config.mru").pick_buffers() end, { desc = "emacs-native" })` |
 | `C-;` | statuscolumn static-label line jump | `custom` | `map(EMACS_MODES, "<C-;>", function() require("config.statuscolumn").jump() end, { desc = "custom" })` |
 | `;` | literal `;` (no mapping) | `custom` | *no binding — leave `;` unmapped so it inserts a literal `;`* |
 

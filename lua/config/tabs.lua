@@ -184,7 +184,7 @@ local function tab_label(bufnr, selected)
   if buftype == "terminal" then
     -- Terminals show "<prog>:<cwd-basename>" (e.g. "bash:nvim") — the
     -- foreground program + the last cwd component, so multiple terminals are
-    -- distinguishable at a glance (kept in sync with the <M-i> picker).
+    -- distinguishable at a glance (kept in sync with the <C-c C-i> picker).
     name = MRU.terminal_name(bufnr)
   elseif vim.bo[bufnr].filetype == "oil" then
     -- Oil buffer names look like `oil:///path/to/dir/`.  Show only the

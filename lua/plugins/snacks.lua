@@ -520,7 +520,7 @@ return {
       desc = "Search Notifications",
     },
     -- Explorer: bound to C-x d in keymaps.lua (emacs dired analogue).
-    -- Buffer picker: now bound to <M-i> in keymaps.lua (so it also works in
+    -- Buffer picker: now bound to <C-c C-i> in keymaps.lua (so it also works in
     -- terminal mode).  Not defined here to avoid a duplicate mapping.
     {
       "<leader>fc",

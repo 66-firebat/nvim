@@ -82,6 +82,13 @@ local function ensure_highlights()
     -- rather than red — it is a "check this" not a "this is broken".
     BookmarksChanged = { fg = "#e5c07b", bg = "#2b2b2b", bold = true },
     BookmarksChangedName = { fg = "#e5c07b", bg = "#2b2b2b", bold = true },
+    -- Moved: still valid, just at a different line.  Cool blue = informational.
+    BookmarksMoved = { fg = "#61afef", bg = "#2b2b2b", bold = true },
+    BookmarksMovedName = { fg = "#61afef", bg = "#2b2b2b", bold = true },
+    -- OK: verifies cleanly.  Green tick; the NAME keeps the normal label colour
+    -- so healthy rows stay quiet and only the glyph marks them.
+    BookmarksOk = { fg = "#98c379", bg = "#2b2b2b", bold = true },
+    BookmarksOkName = { fg = "#d4d4d4", bg = "#2b2b2b" },
   }
   for name, opts in pairs(defs) do
     vim.api.nvim_set_hl(0, name, opts)
@@ -192,6 +199,11 @@ function M.all()
         lnum = bm.lnum,
         col = bm.col or 0,
         line = bm.line or "",
+        -- Verification fingerprint.  `anchor` is the normalised anchored line;
+        -- `ctx` the normalised neighbours.  Bookmarks written before this
+        -- existed have neither -> verify() degrades gracefully.
+        anchor = bm.anchor,
+        ctx = bm.ctx,
       }
     end
   end
@@ -227,120 +239,287 @@ local changed = {}
 --- TEXT change is reported.
 ---@param s string?
 ---@return string
-local function normalise(s)
-  s = s or ""
-  s = s:gsub("%s+", " ")
-  return vim.trim(s)
+-- Line normalisation lives in config/fuzzy.lua (shared with the scorer).
+local Fuzzy = require("config.fuzzy")
+local normalise = Fuzzy.normalise
+-- Does LINE look like an edited version of ANCHOR rather than a different line?
+-- Coverage >= Fuzzy.THRESHOLD means "same line, edited" (see config/fuzzy.lua).
+local function similar(line, anchor)
+  return Fuzzy.similar(anchor, line)
 end
 
---- True when BUF's line LNUM (1-based) no longer matches the stored snapshot.
----@param buf integer
----@param lnum integer
----@param snapshot string?
----@return boolean
-local function line_changed(buf, lnum, snapshot)
-  -- `nil` means NO snapshot was recorded (a bookmark written by an older build
-  -- of this module).  We cannot prove a change, so never false-positive.
-  --
-  -- NOTE: "" is NOT the same thing — it is a legitimate snapshot for a bookmark
-  -- placed on a BLANK line.  Treating it like `nil` made blank-line bookmarks
-  -- permanently unverifiable, so it must be compared like any other text.
-  if snapshot == nil then
-    return false
+-- =============================================================================
+--  Verification engine
+-- =============================================================================
+--  WHY THIS IS NOT JUST "compare the line at lnum":
+--
+--  Comparing a single line at a single line number is inherently fragile.  If
+--  any line above the bookmark is inserted or deleted, `lnum` now points at
+--  unrelated text — and if that unrelated text happens to be similar (blank
+--  lines, closing braces, repeated boilerplate) a naive compare misses it
+--  entirely.  That is exactly the class of bug reported in practice: "I deleted
+--  lines above the bookmark and nothing was flagged".
+--
+--  So verification uses the ANCHORED LINE plus CONTEXT and degrades through
+--  several signals, in order of confidence:
+--
+--    1. `ok`      - the anchored line still matches, and it is unique enough
+--                   that no ambiguity exists.
+--    2. `moved`   - the anchored text still exists in the file, but at a
+--                   different line number (shifted by inserts/deletes above).
+--                   Still resolvable -> NOT reported as broken.
+--    3. `changed` - the anchored text is gone or ambiguous.  This is the
+--                   warning state.
+--
+--  The anchor is a NORMALISED whole-line hash, not a prefix, so re-indentation
+--  and whitespace churn never trigger a false warning, while any real edit to
+--  the text does.
+-- =============================================================================
+
+--- Bookmarks that resolve cleanly; `M.verify` returns this.
+M.STATUS_OK = "ok"
+--- Bookmark text still exists but sits on another line (file shifted above it).
+M.STATUS_MOVED = "moved"
+--- Bookmark text is gone (deleted or edited beyond recognition).
+M.STATUS_CHANGED = "changed"
+--- The file itself is missing.
+M.STATUS_MISSING = "missing"
+
+--- How many neighbouring lines are captured as context.  2 above + 2 below
+--- gives enough signal to disambiguate in real files without turning every
+--- nearby edit into a false positive.
+local CONTEXT = 2
+
+--- Build the context fingerprint stored alongside a bookmark.
+---@param lines string[]
+---@param lnum integer 1-based
+---@return string|nil normalised anchor, string[] neighbours
+function M.make_fingerprint(lines, lnum)
+  local anchor = normalise(lines[lnum])
+  local ctx = {}
+  for i = 1, CONTEXT do
+    ctx[#ctx + 1] = normalise(lines[lnum - i])
+    ctx[#ctx + 1] = normalise(lines[lnum + i])
   end
-  if lnum < 1 or lnum > api.nvim_buf_line_count(buf) then
-    return false
-  end
-  local ok, actual = pcall(api.nvim_buf_get_lines, buf, lnum - 1, lnum, false)
-  if not ok or not actual or not actual[1] then
-    return false
-  end
-  return normalise(actual[1]) ~= normalise(snapshot)
+  return anchor, ctx
 end
 
-local function ensure_marks(buf)
-  local m = marks[buf]
-  if m then
-    return m
+--- Read every line of PATH from disk.  Returns nil when unreadable.
+---@param path string
+---@return string[]?
+local function read_lines(path)
+  local ok, fd = pcall(io.open, path, "r")
+  if not ok or not fd then
+    return nil
   end
-  m = {}
-  local ch = {}
-  for _, bm in ipairs(M.for_buf(buf)) do
-    local lnum = math.max(0, math.min((bm.lnum or 1) - 1, api.nvim_buf_line_count(buf) - 1))
-    local ok, id = pcall(api.nvim_buf_set_extmark, buf, ns, lnum, bm.col or 0, {
-      end_col = 0,
-      right_gravity = false,
-    })
-    if ok then
-      m[bm.name] = id
-      if line_changed(buf, lnum + 1, bm.line) then
-        ch[bm.name] = true
-      end
+  local lines = {}
+  local okr, err = pcall(function()
+    for line in fd:lines() do
+      lines[#lines + 1] = line
     end
+  end)
+  pcall(fd.close, fd)
+  if not okr then
+    return nil
   end
-  marks[buf] = m
-  changed[buf] = ch
-  return m
+  return lines
 end
 
---- True when BUF's bookmark NAME has drifted off its recorded line.
----@param buf integer
----@param name string
----@return boolean
-function M.is_changed(buf, name)
-  ensure_marks(buf)
-  return (changed[buf] or {})[name] == true
-end
-
---- True when the bookmark (PATH, NAME, SNAPSHOT) no longer sits on the text it
---- was created on.
----
---- Works for the picker, which lists bookmarks across ALL files:
----   * if PATH is open in a loaded buffer -> compare against that buffer
----   * otherwise                          -> read the line off disk
---- A missing file is NOT "changed" (that is reported separately as `stale`),
---- and an unreadable file is treated as not-changed so we never false-positive.
----@param path string canonical store key
----@param lnum integer 1-based line recorded with the bookmark
----@param snapshot string? recorded line text
----@return boolean
-function M.path_line_changed(path, lnum, snapshot)
-  -- `nil` = no snapshot recorded -> unverifiable.  "" = a blank bookmarked line
-  -- and must be compared normally (see line_changed).
-  if snapshot == nil or not lnum or lnum < 1 then
-    return false
-  end
-
-  -- Prefer a loaded buffer: it reflects unsaved edits too.
+--- Lines of PATH from a loaded buffer when possible, else from disk.
+--- A loaded buffer wins because it reflects unsaved edits.
+---@param path string
+---@return string[]? lines
+---@return integer? buf
+local function lines_for(path)
   for _, buf in ipairs(api.nvim_list_bufs()) do
     if api.nvim_buf_is_loaded(buf) then
       local ok, key = pcall(M.key, buf)
       if ok and key == path then
-        return line_changed(buf, lnum, snapshot)
+        local ok2, lines = pcall(api.nvim_buf_get_lines, buf, 0, -1, false)
+        if ok2 and lines then
+          return lines, buf
+        end
+      end
+    end
+  end
+  return read_lines(path), nil
+end
+
+--- Find every line whose normalised text equals ANCHOR.
+---@param lines string[]
+---@param anchor string
+---@return integer[] 1-based line numbers
+local function find_anchor(lines, anchor)
+  local hits = {}
+  if anchor == "" then
+    -- A blank line matches almost anything; it is only meaningful when the
+    -- recorded line number still points at a blank line.
+    return hits
+  end
+  for i, line in ipairs(lines) do
+    if normalise(line) == anchor then
+      hits[#hits + 1] = i
+    end
+  end
+  return hits
+end
+
+--- Score how well the context around SKIP matches the recorded neighbours.
+---@param lines string[]
+---@param lnum integer candidate 1-based line
+---@return integer score
+local function context_score(lines, lnum, ctx)
+  local score = 0
+  local k = 1
+  for i = 1, CONTEXT do
+    for _, idx in ipairs({ lnum - i, lnum + i }) do
+      local want = ctx[k]
+      k = k + 1
+      if want and want ~= "" and lines[idx] and normalise(lines[idx]) == want then
+        score = score + 1
+      end
+    end
+  end
+  return score
+end
+
+--- Verify a bookmark against the current contents of its file.
+---
+---@param path string canonical path
+---@param lnum integer recorded 1-based line
+---@param snapshot string? recorded line text
+---@param ctx string[]? recorded neighbour fingerprint
+---@return string status one of M.STATUS_*
+---@return integer? resolved_lnum where the bookmark really is (when known)
+function M.verify(path, lnum, snapshot, ctx, anchor_override)
+  if not M.is_stale(path) then
+    -- file exists; fall through
+  else
+    return M.STATUS_MISSING, nil
+  end
+
+  local lines = lines_for(path)
+  if not lines then
+    return M.STATUS_MISSING, nil
+  end
+  lnum = lnum or 1
+  -- Prefer the stored normalised anchor (exact, whitespace-insensitive); fall
+  -- back to normalising the raw snapshot for bookmarks written before anchors
+  -- were recorded.
+  local anchor = (anchor_override ~= nil and anchor_override ~= "")
+    and anchor_override
+    or normalise(snapshot)
+
+  -- No usable anchor: a blank line, or a bookmark written before snapshots
+  -- existed.  Fall back to the weakest possible signal — is the line in range?
+  if anchor == "" then
+    if lnum >= 1 and lnum <= #lines then
+      -- Still a blank line there => unaffected.  Anything else => an edit in
+      -- place (we cannot say the bookmark's text "moved" — it has none).
+      if normalise(lines[lnum]) == "" then
+        return M.STATUS_OK, lnum
+      end
+      return M.STATUS_CHANGED, nil
+    end
+    return M.STATUS_MISSING, nil
+  end
+
+  -- 1. The recorded position still holds the anchor exactly: OK.
+  if lnum >= 1 and lnum <= #lines and normalise(lines[lnum]) == anchor then
+    -- Guard against the anchor being so common that "it matched" means
+    -- nothing.  If it matches many places AND context disagrees, distrust it.
+    local hits = find_anchor(lines, anchor)
+    if #hits > 1 and ctx then
+      local best, best_score = lnum, context_score(lines, lnum, ctx)
+      for _, h in ipairs(hits) do
+        local sc = context_score(lines, h, ctx)
+        if sc > best_score then
+          best, best_score = h, sc
+        end
+      end
+      if best ~= lnum then
+        return M.STATUS_MOVED, best
+      end
+    end
+    return M.STATUS_OK, lnum
+  end
+
+  -- 2. Not at the recorded line.  Is the exact anchor still SOMEWHERE?
+  local hits = find_anchor(lines, anchor)
+  if #hits == 1 then
+    return M.STATUS_MOVED, hits[1]
+  elseif #hits > 1 then
+    -- Ambiguous: use context to pick, but require real agreement.
+    local best, best_score = nil, -1
+    for _, h in ipairs(hits) do
+      local sc = context_score(lines, h, ctx or {})
+      if sc > best_score then
+        best, best_score = h, sc
+      end
+    end
+    if best and best_score > 0 then
+      return M.STATUS_MOVED, best
+    end
+    -- Several identical candidates and no context agreement: the bookmark no
+    -- longer means anything specific.
+    return M.STATUS_CHANGED, nil
+  end
+
+  -- 3. The exact text is GONE from the file.  Distinguish the two cases that
+  --    matter to the user:
+  --
+  --      * the line was EDITED IN PLACE  -> "changed"  (still similar)
+  --      * the line was DELETED          -> "missing"  (nothing like it left)
+  --
+  --    Only the recorded position is considered: if some other, unrelated line
+  --    happens to resemble the anchor, that is a coincidence, not evidence.
+  local here = (lnum >= 1 and lnum <= #lines) and lines[lnum] or nil
+  if here and similar(here, anchor) then
+    return M.STATUS_CHANGED, nil
+  end
+
+  -- Nothing similar at the record position.  Before declaring it gone, check
+  -- whether a NEARBY line is similar — deleting a line above shifts the text
+  -- down/up by a small amount, and that is still "the same bookmark, edited".
+  local NEAR = 3
+  for offset = 1, NEAR do
+    for _, idx in ipairs({ lnum - offset, lnum + offset }) do
+      if idx >= 1 and idx <= #lines and similar(lines[idx], anchor) then
+        return M.STATUS_CHANGED, nil
       end
     end
   end
 
-  -- Not open: peek at the single line on disk.
-  local ok, fd = pcall(io.open, path, "r")
-  if not ok or not fd then
-    return false
+  return M.STATUS_MISSING, nil
+end
+
+--- Verify a bookmark for BUF directly (avoids re-reading the file).
+---@param buf integer
+---@param name string
+---@return string status
+---@return integer? resolved_lnum
+function M.verify_buf(buf, name)
+  local key = M.key(buf)
+  if not key then
+    return M.STATUS_OK, nil
   end
-  local actual
-  local n = 0
-  for line in fd:lines() do
-    n = n + 1
-    if n == lnum then
-      actual = line
-      break
+  for _, bm in ipairs(M.for_buf(buf)) do
+    if bm.name == name then
+      return M.verify(key, bm.lnum, bm.line, bm.ctx, bm.anchor)
     end
   end
-  fd:close()
-  -- Line no longer exists (file shrunk): that IS a change.
-  if actual == nil then
-    return true
-  end
-  return normalise(actual) ~= normalise(snapshot)
+  return M.STATUS_OK, nil
+end
+
+--- Backwards-compatible predicate: is this bookmark no longer trustworthy?
+---@param path string
+---@param lnum integer
+---@param snapshot string?
+---@param ctx string[]?
+---@return boolean
+function M.path_line_changed(path, lnum, snapshot, ctx, anchor)
+  local status = M.verify(path, lnum, snapshot, ctx, anchor)
+  return status == M.STATUS_CHANGED or status == M.STATUS_MISSING
 end
 
 --- Drop the extmark cache for BUF, or for every buffer when nil.
@@ -352,6 +531,56 @@ function M.invalidate(buf)
     marks = {}
     changed = {}
   end
+end
+
+--- Create the extmark for BUF's bookmarks and record which ones no longer
+--- verify against their snapshot.  Cached per buffer until invalidated.
+local function ensure_marks(buf)
+  local m = marks[buf]
+  if m then
+    return m
+  end
+  m = {}
+  local ch = {}
+  local lines = nil
+  for _, bm in ipairs(M.for_buf(buf)) do
+    local lnum = math.max(0, math.min((bm.lnum or 1) - 1, api.nvim_buf_line_count(buf) - 1))
+    local ok, id = pcall(api.nvim_buf_set_extmark, buf, ns, lnum, bm.col or 0, {
+      end_col = 0,
+      right_gravity = false,
+    })
+    if ok then
+      m[bm.name] = id
+      -- Cheap in-buffer check only; the authoritative verification is
+      -- M.verify (used by the picker).  This drives the gutter, where a whole
+      -- file read per line would be unacceptable.
+      if bm.line ~= nil then
+        if not lines then
+          local ok2, l = pcall(api.nvim_buf_get_lines, buf, 0, -1, false)
+          lines = ok2 and l or {}
+        end
+        local anchor = normalise(bm.line)
+        local actual = normalise(lines[lnum + 1])
+        if anchor ~= "" and actual ~= anchor then
+          ch[bm.name] = true
+        elseif anchor == "" and actual ~= "" then
+          ch[bm.name] = true
+        end
+      end
+    end
+  end
+  marks[buf] = m
+  changed[buf] = ch
+  return m
+end
+
+--- True when BUF's bookmark NAME no longer sits on the text it was made on.
+---@param buf integer
+---@param name string
+---@return boolean
+function M.is_changed(buf, name)
+  ensure_marks(buf)
+  return (changed[buf] or {})[name] == true
 end
 
 --- Current 1-based line of a live bookmark in BUF, or nil.
@@ -420,6 +649,17 @@ M.GLYPH_STALE = vim.fn.nr2char(0xF0156)
 -- Deliberately DIFFERENT from the stale-file glyph: a stale file means "delete
 -- this", a changed line means "check this still points where you think".
 M.GLYPH_CHANGED = vim.fn.nr2char(0xF03EB)
+
+-- Status glyph for a bookmark the file shifted out from under: the anchored text
+-- still exists, just on a different line.  Nerd Font `󰁕` (arrow-right-bold /
+-- "moved").  Informational, not a warning — this one still WORKS, it is merely
+-- no longer where it was recorded.
+M.GLYPH_MOVED = vim.fn.nr2char(0xF0055)
+
+-- Status glyph for a bookmark that verifies cleanly (anchor still on its line).
+-- Nerd Font `󰄬` (MDI check, U+F012C) — the same family as the other status
+-- glyphs, so `ok` reads as a positive tick alongside 󰏫 / 󰁕 / 󰅖.
+M.GLYPH_OK = vim.fn.nr2char(0xF012C)
 
 --- Per-path existence cache.  Keyed by canonical path -> true|false.
 ---
@@ -514,10 +754,26 @@ function M.add(name, buf)
   data[key] = data[key] or {}
   local list = data[key]
 
+  -- Capture the surrounding lines too: a single line is ambiguous ("}" or ""
+  -- appears everywhere), so verification later needs neighbours to tell whether
+  -- a match really is this bookmark or a coincidence.
+  local all = api.nvim_buf_get_lines(buf, 0, -1, false)
+  local anchor, ctx = M.make_fingerprint(all, lnum)
+  -- Store the RAW line as `line` (shown in the picker) but keep the normalised
+  -- anchor for comparison, so re-indentation never reads as a change.
+  local record = {
+    name = name,
+    lnum = lnum,
+    col = col,
+    line = line,
+    anchor = anchor,
+    ctx = ctx,
+  }
+
   -- Replace an existing bookmark of the same name in this file.
   for i, bm in ipairs(list) do
     if bm.name == name then
-      list[i] = { name = name, lnum = lnum, col = col, line = line }
+      list[i] = record
       M.invalidate(buf)
       M.save()
       M.refresh()
@@ -525,7 +781,7 @@ function M.add(name, buf)
     end
   end
 
-  list[#list + 1] = { name = name, lnum = lnum, col = col, line = line }
+  list[#list + 1] = record
   M.invalidate(buf)
   M.save()
   M.refresh()
@@ -727,39 +983,45 @@ end
 --- `text` carries BOTH so typing filters on either one.
 ---@type snacks.picker.finder
 function M.finder(_, _)
-  -- Re-check file existence every time the picker (re)runs its finder, so a
-  -- file deleted since the last open is flagged, and a recreated one clears.
+  -- Re-verify from scratch every time the picker (re)runs its finder, so a
+  -- file changed since the last open is re-read instead of reusing a verdict.
   M.invalidate_status()
   local items = {}
   for _, bm in ipairs(M.all()) do
     local short = vim.fn.fnamemodify(bm.path, ":~:.")
-    local stale = M.is_stale(bm.path)
-    -- A missing file is `stale`, not `changed` — don't double-report.
-    local changed_line = not stale and M.path_line_changed(bm.path, bm.lnum, bm.line)
+    local status, resolved = M.verify(bm.path, bm.lnum, bm.line, bm.ctx, bm.anchor)
+
     local flags = {}
-    if stale then
+    if status == M.STATUS_MISSING then
       flags[#flags + 1] = "stale"
-    end
-    if changed_line then
+    elseif status == M.STATUS_CHANGED then
       flags[#flags + 1] = "changed"
+    elseif status == M.STATUS_MOVED then
+      flags[#flags + 1] = "moved"
     end
+
+    local text_parts = { bm.name, short, bm.line or "" }
+    vim.list_extend(text_parts, flags)
+
     items[#items + 1] = {
       -- `text` is what the fuzzy filter matches on: name AND path, so a query
-      -- like "config" or "bug" both work.  "stale"/"changed" are searchable
-      -- too, so you can type either to isolate the problem entries.
-      text = table.concat(
-        { bm.name, short, bm.line or "", table.concat(flags, "  ") },
-        "  "
-      ),
+      -- like "config" or "bug" both work.  The status words are searchable too,
+      -- so typing `changed` (or `stale` / `moved`) isolates them.
+      text = table.concat(text_parts, "  "),
       file = bm.path,
-      pos = { bm.lnum, bm.col or 0 },
+      -- Jump to where the bookmark ACTUALLY is when verification located it.
+      pos = { resolved or bm.lnum, bm.col or 0 },
       -- Extra fields available to format/confirm/delete.
       bookmark_name = bm.name,
       bookmark_path = bm.path, -- canonical store key, used by action_delete
       bookmark_file = short,
       bookmark_line = bm.line,
-      bookmark_stale = stale,
-      bookmark_changed = changed_line,
+      bookmark_status = status,
+      bookmark_lnum = bm.lnum,
+      bookmark_resolved = resolved,
+      bookmark_stale = status == M.STATUS_MISSING,
+      bookmark_changed = status == M.STATUS_CHANGED,
+      bookmark_moved = status == M.STATUS_MOVED,
     }
   end
   return items
@@ -806,28 +1068,30 @@ function M.format(item, _)
   if #name > NAME_MAX then
     name = name:sub(1, NAME_MAX - 1) .. "…"
   end
-  local stale = item.bookmark_stale
-  local changed = item.bookmark_changed
-
-  -- Left column.  A problem entry is PREPENDED with its status glyph and its
-  -- name tinted, so broken entries stand out without being hidden (a silently
-  -- hidden bookmark is one you never notice is broken).
-  --   stale   -> 󰅖  file is gone            (red)
-  --   changed -> 󰏫  line text no longer matches (amber)
-  -- `stale` wins when both apply: a missing file subsumes a text mismatch.
-  local ret = {}
-  if stale then
-    ret[#ret + 1] = { M.GLYPH_STALE .. " ", "BookmarksStale" }
-  elseif changed then
-    ret[#ret + 1] = { M.GLYPH_CHANGED .. " ", "BookmarksChanged" }
-  end
-  local name_hl
-  if stale then
-    name_hl = "BookmarksStaleName"
-  elseif changed then
-    name_hl = "BookmarksChangedName"
+  -- Left column.  A non-OK entry is PREPENDED with its status glyph and its
+  -- name tinted, so problems stand out without being hidden (a silently hidden
+  -- bookmark is one you never notice is broken):
+  --   stale   -> 󰅖  file is gone                    (red)
+  --   changed -> 󰏫  anchored text is gone/ambiguous   (amber)
+  --   moved   -> 󰁕  text still there, different line  (blue/cyan)
+  --   ok      -> (no glyph)
+  local status = item.bookmark_status or M.STATUS_OK
+  local glyph, glyph_hl, name_hl
+  if status == M.STATUS_MISSING then
+    glyph, glyph_hl, name_hl = M.GLYPH_STALE, "BookmarksStale", "BookmarksStaleName"
+  elseif status == M.STATUS_CHANGED then
+    glyph, glyph_hl, name_hl = M.GLYPH_CHANGED, "BookmarksChanged", "BookmarksChangedName"
+  elseif status == M.STATUS_MOVED then
+    glyph, glyph_hl, name_hl = M.GLYPH_MOVED, "BookmarksMoved", "BookmarksMovedName"
   else
-    name_hl = "SnacksPickerLabel"
+    -- Healthy bookmark: show a check so every row carries a status glyph and
+    -- the column reads consistently (rather than leaving `ok` blank).
+    glyph, glyph_hl, name_hl = M.GLYPH_OK, "BookmarksOk", "BookmarksOkName"
+  end
+
+  local ret = {}
+  if glyph then
+    ret[#ret + 1] = { glyph .. " ", glyph_hl }
   end
   ret[#ret + 1] = { name, name_hl }
 
@@ -841,6 +1105,10 @@ function M.format(item, _)
       { path, path_hl },
       { ":", "SnacksPickerDelim" },
       { tostring(item.pos and item.pos[1] or ""), "SnacksPickerRow" },
+      -- For a MOVED bookmark, show where it used to be so the drift is visible
+      -- at a glance: "file.lua:42 (was 37)".
+      { item.bookmark_moved and item.bookmark_lnum and (" (was " .. item.bookmark_lnum .. ")") or "",
+        "BookmarksMoved" },
       { " ", "SnacksPickerDelim" },
     },
     virt_text_pos = "right_align",

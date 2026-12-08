@@ -567,8 +567,57 @@ end
 
 --- Create the autocmds that drive the MRU list and the terminal cache.
 --- Call once (from init.lua).
+-- ── Window title ────────────────────────────────────────────────────────────
+
+--- Keep the terminal window title equal to the buffer's PICKER label.
+---
+--- Without this, `titlestring` was empty and Neovim fell back to its default
+--- `filename [+=-] (path) - NVIM`, which shares almost no text with what <M-i>
+--- shows ("scratch.md").  Driving the title from M.buffer_display_name means the
+--- two are the same string by construction, including the terminal and oil
+--- special cases, and it cannot drift out of sync later.
+---
+--- Ghostty (and any OSC 2 terminal) shows this in the tab/title bar.
+---@param group integer augroup to attach to
+function M.setup_title(group)
+  -- `titlestring` is a %{} expression so it re-evaluates on every redraw of the
+  -- title; Neovim expands it with the CURRENT buffer already active.
+  local function current_label()
+    local buf = vim.api.nvim_get_current_buf()
+    if not vim.api.nvim_buf_is_valid(buf) then
+      return "nvim"
+    end
+    -- EXACTLY the picker's label: same function, same output.  No extra
+    -- fallbacks here, or the title would diverge from the picker again.
+    local ok, label = pcall(M.buffer_display_name, buf)
+    if not ok or not label then
+      return "nvim"
+    end
+    return label
+  end
+
+  -- Expose it for the %{} expression (a plain Lua call, no closure capture).
+  _G.__mru_window_title = current_label
+  vim.o.titlestring = "%{v:lua.__mru_window_title()}"
+  vim.o.title = true
+
+  -- Neovim only re-reads 'titlestring' when the title is set to be redrawn, so
+  -- updating the option is not always enough after a buffer switch.  The
+  -- expression form above handles redraws; this just forces one after the
+  -- events that most often change the label (a terminal's foreground program
+  -- changing, oil buffers appearing, etc.).
+  vim.api.nvim_create_autocmd({ "BufEnter", "BufFilePost", "TermEnter" }, {
+    group = group,
+    callback = function()
+      pcall(vim.cmd, "redrawtabline")
+    end,
+  })
+end
+
 function M.setup()
   local group = vim.api.nvim_create_augroup("GlobalMRU", { clear = true })
+
+  M.setup_title(group)
 
   -- Every BufEnter on a member moves it to the front.  No filtering: transient
   -- buffers are excluded by `is_member` anyway, and dead ones get pruned.
@@ -619,11 +668,14 @@ end
 --  §6  Buffer picker (<M-i>) — global MRU order + MRU ranks
 -- =============================================================================
 
---- Short display name for a buffer, mirroring the tab-bar naming rule so the
---- picker and the tab bar agree (design Q18/Q19).
+--- Short display name for a buffer.
+---
+--- THIS IS THE SINGLE SOURCE OF TRUTH for how a buffer is labelled.  It is used
+--- by the buffer picker (<M-i>) AND by the window title (see M.setup_title),
+--- so the two can never drift apart.
 ---@param bufnr integer
 ---@return string
-local function buffer_display_name(bufnr)
+function M.buffer_display_name(bufnr)
   if vim.bo[bufnr].buftype == "terminal" then
     return M.terminal_name(bufnr)
   end
@@ -636,8 +688,18 @@ local function buffer_display_name(bufnr)
     return base ~= "" and base or dir
   end
   local name = vim.fn.fnamemodify(vim.api.nvim_buf_get_name(bufnr), ":t")
-  if name == "" then name = vim.fn.bufname(bufnr) end
-  return name
+  if name == "" then
+    name = vim.fn.bufname(bufnr)
+  end
+  if name == "" then
+    -- Truly unnamed buffer (a fresh `:enew`).  The picker and the window title
+    -- must agree, so both use this same placeholder.
+    name = "[No Name]"
+  end
+  -- Strip control characters HERE, once, so the picker label and the window
+  -- title are byte-identical (a raw control char would also corrupt the OSC 2
+  -- title sequence).
+  return (name:gsub("%c", ""))
 end
 
 --- Open the buffer picker in GLOBAL MRU order, numbered by MRU rank and
@@ -688,7 +750,7 @@ function M.pick_buffers()
     local out = {}
     for _, bufnr in ipairs(live) do
       local filename = vim.api.nvim_buf_get_name(bufnr)
-      local name = buffer_display_name(bufnr)
+      local name = M.buffer_display_name(bufnr)
       local rank = rank_at[bufnr] or 0
       local label = M.rank_label(rank)
 

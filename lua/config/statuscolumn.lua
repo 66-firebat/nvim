@@ -456,22 +456,47 @@ function M.gutter_segment(args)
   local mark = M.build_mark_map()[lnum]
   local markstr = mark and M.mark_icon(mark) or " "
 
+  -- Bookmark glyph (config/bookmarks.lua), port of `bookmarks-line-glyph`.
+  -- Replaces the `│` separator on a bookmarked line so the icon occupies the
+  -- same cell the separator would, keeping the cell grid stable.
+  local bm_glyph, bm_hl = require("config.bookmarks").line_glyph(lnum)
+  local sep_glyph = bm_glyph or mark and M.mark_icon(mark) or "│"
+  local sep_hl = bm_hl and ("%#" .. bm_hl .. "#")
+    or (mark and "%#StatusColumnMark#" or nil)
+
   -- The gitsign (or █ placeholder) is rendered at the 2ND CELL of every state.
   local gs = M.gitsign_for(lnum)
   local gitsign = gs
     and ("%#StatusColumnGitsign#" .. gs)
     or "%#StatusColumnMarkBlock#█"
 
-  -- Wrapped continuation lines: [space][gitsign][3 spaces][├].
+  -- Wrapped continuation lines: [space][gitsign][3 spaces][├ or │].
+  --
+  -- Only the CURRENT line's continuations get the `├` bump, so the branch
+  -- visually belongs to the cursor line.  Continuations of any OTHER line draw
+  -- the plain `│` spine instead, so the gutter reads as one continuous rule
+  -- rather than a stack of tree branches.
   if args.virtnum and args.virtnum ~= 0 then
-    return "%#StatusColumnBorderBump# " .. gitsign .. "%#StatusColumnBorderBump#   ├"
+    local glyph = lnum == cursor and "├" or "│"
+    return "%#StatusColumnBorderBump# " .. gitsign .. "%#StatusColumnBorderBump#   " .. glyph
   end
 
   if lnum == cursor then
     -- Current line (search-active and normal are IDENTICAL):
-    --   [space][gitsign][space][mode letter][space][│/mark]
-    local sep = mark and M.mark_icon(mark) or "│"
-    local sephl = mark and "%#StatusColumnMark#" or "%#StatusColumnSearchCap#"
+    --   [space][gitsign][space][mode letter][space][├]
+    --
+    -- The final cell is a BORDER BUMP (`├`) rather than the plain `│` rule,
+    -- so the current line visibly branches off the gutter's vertical spine —
+    -- the same glyph the wrapped-continuation lines above use.
+    --
+    -- A mark or bookmark still WINS that cell (it is more specific information
+    -- than "you are here"); only the unmarked case falls back to `├`.
+    local sep = sep_glyph
+    local sephl = sep_hl
+    if not sep_hl then
+      sep = "├"
+      sephl = "%#StatusColumnBorderBump#"
+    end
     -- While flash is pending, swap the mode letter for the search glyph.
     local icon = M.flash_active() and "󰩉" or M.mode_letter()
     return "%#StatusColumnSearchLead# " .. gitsign
@@ -484,8 +509,8 @@ function M.gutter_segment(args)
   -- Non-current line: [space][gitsign][space][label][│/mark]
   local labels = M.build_label_map()
   local label = labels[lnum] or "  "
-  local sep = mark and M.mark_icon(mark) or "│"
-  local sephl = mark and "%#StatusColumnMark#" or "%#StatusColumnBorder#"
+  local sep = sep_glyph
+  local sephl = sep_hl or "%#StatusColumnBorder#"
   return "%#StatusColumnLabel# " .. gitsign
     .. "%#StatusColumnLabel# "
     .. "%#StatusColumnLabel#" .. M.display_label(label)

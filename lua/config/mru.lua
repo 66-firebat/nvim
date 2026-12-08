@@ -66,7 +66,7 @@ function M.is_member(bufnr)
   -- Terminal buffers are members whenever they have a running job, EVEN while
   -- their name is still the raw `term://...` form (spawn_terminal names them
   -- a moment later).  Without this a freshly spawned terminal reads as a
-  -- non-member during its TermOpen/BufEnter, so the winbar renders a "?" rank.
+  -- non-member during its TermOpen/BufEnter, so its rank shows as "?".
   local is_term = vim.bo[bufnr].buftype == "terminal"
 
   -- Oil directory buffers are deliberately `buflisted = false`.
@@ -134,9 +134,9 @@ function M.is_picker_active()
   return ok2 and type(pickers) == "table" and #pickers > 0
 end
 
---- The TAB window that opened the buffer picker.  Only that window's winbar is
---- allowed to follow the picker's preview; every other window keeps showing its
---- own buffer/group.  Recorded by `M.pick_buffers()`.
+--- The window that opened the buffer picker.  Recorded by `M.pick_buffers()`
+--- so the CONFIRM action can swap the buffer back in the panel that launched
+--- the picker rather than in whatever window happens to be current.
 ---@type integer|nil
 local preview_origin_win = nil
 
@@ -291,9 +291,9 @@ function M.rank(bufnr)
   end
 
   -- Self-heal: the buffer is a legitimate member but was never added to `order`
-  -- (a race — e.g. a winbar renders between a terminal being created and its
-  -- TermOpen/BufEnter hook running).  Adopt it at the tail and report its rank
-  -- instead of returning nil, which surfaced as a "?" in the tab bar.
+  -- (a race — e.g. a statusline/tabline redraw happening between a terminal
+  -- being created and its TermOpen/BufEnter hook running).  Adopt it at the
+  -- tail and report its rank instead of returning nil, which surfaced as a "?".
   if M.is_member(bufnr) then
     table.insert(order, bufnr)
     return n + 1
@@ -649,10 +649,25 @@ end
 --- mru's synchronous table removal -> picker:refresh() re-renders with correct
 --- ranks (zero flicker — design Q21/Q22).
 function M.pick_buffers()
+  -- Bound in EVERY mode (see ALT_MODES in keymaps.lua), so normalise first: the
+  -- picker captures `preview_origin_win` and resolves `main = { current = true }`
+  -- against the launching window, and in insert/terminal-job mode those reads are
+  -- unreliable (the float takes focus while the mode transition is still
+  -- settling), which made the preview follow the wrong panel.  Deferring one
+  -- tick lets the mode change complete before the picker is built.
+  local m = vim.fn.mode()
+  if m:find("i", 1, true) or m:find("R", 1, true) or m:find("t", 1, true) then
+    vim.cmd("stopinsert")
+    vim.schedule(function()
+      M.pick_buffers()
+    end)
+    return
+  end
+
   local current = vim.api.nvim_get_current_buf()
 
-  -- Remember WHICH tab window opened the picker.  Only this window's winbar is
-  -- allowed to follow the preview; all other windows keep their own buffer.
+  -- Remember WHICH window opened the picker, so `confirm` swaps the buffer in
+  -- that panel rather than wherever focus happens to be.
   -- Captured here because by the time the picker is shown, the picker's float
   -- has focus and the original window is no longer "current".
   preview_origin_win = vim.api.nvim_get_current_win()
@@ -757,17 +772,6 @@ function M.pick_buffers()
       }
       vim.list_extend(ret, SnacksFmt.filename(item, picker_))
       return ret
-    end,
-    -- Keep the TABLINE in sync with the previewed buffer (design option b).
-    -- Snacks calls this whenever the highlighted item changes, BEFORE the
-    -- preview window is repainted, so defer one tick and then force every
-    -- window's WINBAR to re-evaluate.  `nvim__redraw{winbar=true}` is the only
-    -- thing that reliably repaints the winbar of non-current windows (a plain
-    -- :redrawstatus! does not).
-    on_change = function()
-      vim.schedule(function()
-        pcall(vim.api.nvim__redraw, { winbar = true, flush = true })
-      end)
     end,
     -- Reset the origin tracking when the picker closes.
     on_close = function()

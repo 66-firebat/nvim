@@ -19,8 +19,14 @@ return {
     { "P", "<Plug>(YankyPutBefore)", mode = { "n", "x" }, desc = "Put Before" },
     { "<c-p>", "<Plug>(YankyPutIndentAfterLinewise)", mode = { "n", "x" }, desc = "Linewise Put After" },
     { "<c-M-p>", "<Plug>(YankyPutIndentBeforeLinewise)", mode = { "n", "x" }, desc = "Linewise Put Before" },
-    { "<M-p>", "<Plug>(YankyCycleForward)", desc = "Cycle Forward Yank History" },
-    { "<M-n>", "<Plug>(YankyCycleBackward)", desc = "Cycle Backward Yank History" },
+    -- DELIBERATE EXCEPTION to the "every M- chord works in every mode" rule
+    -- (see ALT_MODES in lua/config/keymaps.lua): yanky's cycling SWAPS the
+    -- just-put text for an older ring entry, so it is meaningful only right
+    -- after a put — i.e. in normal/visual.  Binding it in insert mode would
+    -- replace text at the cursor while the user is typing, which is not what
+    -- Alt+key should ever do.
+    { "<M-p>", "<Plug>(YankyCycleForward)", mode = { "n", "x" }, desc = "Cycle Forward Yank History" },
+    { "<M-n>", "<Plug>(YankyCycleBackward)", mode = { "n", "x" }, desc = "Cycle Backward Yank History" },
     -- Corrected picker call for Snacks
     { "<leader>py", function() Snacks.picker.yanky() end, desc = "Yank History" },
   },

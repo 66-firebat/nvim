@@ -17,10 +17,9 @@ return {
   },
   config = function()
     require("oil").setup({
-      -- NOTE: do NOT set win_options.winbar here.  If oil manages the winbar
-      -- at all (even to ""), it overwrites the winbar AFTER the MRU-tabs
-      -- autocmd runs, leaving the tab header blank.  Letting oil leave the
-      -- winbar untouched lets config/tabs.lua's value persist.
+      -- NOTE: do NOT set win_options.winbar here.  There is no winbar-managing
+      -- module any more (config/tabs.lua was removed); leaving it untouched
+      -- keeps oil from reserving a header row it would not fill.
       -- Wipe oil buffers when navigating away instead of hiding them, so
       -- browsing directories does not pile up one hidden buffer per directory.
       buf_options = {

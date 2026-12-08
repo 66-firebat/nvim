@@ -17,6 +17,15 @@ vim.lsp.enable("basedpyright")
 -- pulls in the autocommand for julials
 require("config.lsp.julials")
 
+-- =============================================================================
+--  FEATURE TOGGLES
+-- =============================================================================
+--  Flip these to turn a feature on/off.  Each flag is read by that feature's
+--  own setup() (or by options.lua itself), so no other file needs editing.
+
+-- (The grouped MRU tab bar / config/tabs.lua toggle was removed along with the
+--  feature: `vim.g.tabs_enabled` no longer exists.)
+
 -- vim.g.vimtex_compiler_method = "lualatex"
 -- sets scrollback memory to 9999 lines. Exceeding lines will cause earliest lines to be removed from buffer memory. Use :set scrollback=<value> to manually designate scrollback memory.
 vim.o.scrollback = 9999
@@ -44,7 +53,20 @@ vim.opt.splitbelow = true				-- force all horizontal splits to go below current 
 vim.opt.splitright = true				-- force all vertical splits to go to the right of current window
 vim.opt.swapfile = false				-- creates a swapfile
 vim.opt.termguicolors = true				-- set term gui colors (most terminals support this)
-vim.opt.timeoutlen = 666666			-- time to wait for a mapped sequence to complete (in milliseconds)
+vim.opt.timeoutlen = 400			-- time to wait for a mapped sequence to complete (in milliseconds)
+--  WAS 666666 (~11 minutes), which silently broke every multi-key chord: after
+--  a prefix like <M-g> or <M-m>, nvim keeps waiting for the next key for
+--  timeoutlen, so a prefix pressed on its own appeared to "hang" the editor and
+--  any slow second keystroke was still accepted ages later.  Mapped sequences
+--  are governed by 'timeoutlen' (NOT 'ttimeoutlen', which only covers
+--  termcode/escape-sequence completion), so this must be a human-scale value.
+--  400ms is comfortably longer than a deliberate two-key chord but short enough
+--  that an abandoned prefix expires almost immediately.
+vim.opt.ttimeoutlen = 10			-- wait for a termcode/ESC sequence to complete (Alt keys!)
+--  Alt (M-) chords arrive as ESC-prefixed sequences.  'ttimeoutlen' is how long
+--  nvim waits to decide "this is Alt+i" vs "ESC then i", so it directly sets
+--  Alt-key latency; lower is snappier, but too low can mis-split sequences on
+--  slow/remote terminals.  10ms is responsive on a local terminal.
 vim.opt.undofile = true					-- enable persistent undo
 vim.opt.updatetime = 100				-- faster completion (4000ms default)
 vim.opt.writebackup = false				-- if a file is being edited by another program (or was written to file while editing with another program), it is not allowed to be edited

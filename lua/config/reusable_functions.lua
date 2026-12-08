@@ -60,12 +60,10 @@ function M.smart_other_window()
     if target then
       vim.api.nvim_win_set_buf(0, target)
       -- Focusing it makes it the most-recently-used buffer; `touch` moves it to
-      -- rank 1 and shifts the one we came from to 2, and the redraw makes both
-      -- winbars show the new order immediately.
+      -- rank 1 and shifts the one we came from to 2.
       if ok then
         mru.touch(target)
       end
-      pcall(vim.api.nvim__redraw, { winbar = true, flush = true })
     end
   else
     vim.cmd("wincmd w")
@@ -696,6 +694,20 @@ end
 --- `bufhidden = "wipe"` (lua/plugins/oil.lua) means the previous one is wiped
 --- immediately — so repeating M-z from inside oil never accumulates buffers.
 function M.zoxide_travel()
+  -- Bound in every mode (see ALT_MODES in keymaps.lua), so make sure we are not
+  -- in insert/terminal-job when the picker opens: a Snacks picker owns its own
+  -- input buffer and needs a normal-mode context, otherwise focus and the
+  -- confirm path land in the wrong place.  Deferred so the mode change settles
+  -- before the picker is built.
+  local m = vim.fn.mode()
+  if m:find("i", 1, true) or m:find("R", 1, true) or m:find("t", 1, true) then
+    vim.cmd("stopinsert")
+    vim.schedule(function()
+      M.zoxide_travel()
+    end)
+    return
+  end
+
   local results = M.zoxide_query("")
   if #results == 0 then
     vim.notify("zoxide: no entries", vim.log.levels.INFO)
@@ -1091,6 +1103,140 @@ function M.math_image_buffer()
     launch = "xdg-open " .. png_q
   end
   vim.fn.system({ "sh", "-c", launch .. " >/dev/null 2>&1 &" })
+end
+
+-- =============================================================================
+--  §PASTE  Register pasting that works in EVERY mode
+-- =============================================================================
+--  `p`/`P` only exist in normal/visual (and there they are yanky's ring-aware
+--  puts).  In insert/terminal mode a literal `p` just types the letter, and
+--  yanky ships no insert-mode put at all.  These helpers give the Alt+y family
+--  identical behaviour in all eight modes.
+--
+--  Three operations, mirroring the normal-mode yanky puts:
+--    M.paste()        <M-y>     put AFTER   (like `p`)
+--    M.paste_before() <M-Y>     put BEFORE  (like `P`)
+--    M.paste_linewise() <C-M-y> linewise put after, re-indented
+--                               (like `<Plug>(YankyPutIndentAfterLinewise)`)
+--
+--  In n/x we defer to yanky's real <Plug> mappings so the yank RING is
+--  respected (that is the whole point of the plugin).  In every other mode we
+--  fall back to `nvim_put`, which is mode-agnostic.
+-- =============================================================================
+
+--- Read the selected/unnamed register as (lines, is_linewise).
+--- Returns nil when the register is empty, so callers can no-op cleanly.
+---@return string[]? lines, boolean is_line
+local function read_register()
+  local reg = vim.v.register
+  if reg == nil or reg == "" then
+    reg = '"'
+  end
+  local ok, data = pcall(vim.fn.getreg, reg, true, true)
+  if not ok or type(data) ~= "table" then
+    data = nil
+  end
+  if not data or (#data == 1 and data[1] == "") then
+    -- Empty register: fall back to the unnamed one before giving up.
+    ok, data = pcall(vim.fn.getreg, '"', true, true)
+    if not ok or type(data) ~= "table" or (#data == 1 and data[1] == "") then
+      return nil
+    end
+  end
+
+  -- Match the ORIGINAL register type so a yanked whole line pastes as a line,
+  -- not as text jammed onto the cursor line.
+  local regtype = select(2, pcall(vim.fn.getregtype, reg))
+  local is_line = regtype == "V"
+  if is_line and data[#data] == "" then
+    data[#data] = nil -- linewise registers carry a trailing empty string
+  end
+  if #data == 0 then
+    return nil
+  end
+  return data, is_line
+end
+
+--- True when the current mode is one where text is being typed at the cursor
+--- (insert / replace / terminal-job), rather than a normal-mode operator.
+local function is_typing_mode()
+  local m = vim.api.nvim_get_mode().mode
+  return m:find("i", 1, true) or m:find("t", 1, true) or m:find("R", 1, true)
+end
+
+--- True when yanky's <Plug> puts are available (normal/visual only).
+local function yanky_available()
+  local m = vim.api.nvim_get_mode().mode
+  local first = m:sub(1, 1)
+  if first ~= "n" and first ~= "v" and first ~= "V" and first ~= "\22" then
+    return false
+  end
+  return vim.fn.maparg("<Plug>(YankyPutAfter)", "n") ~= ""
+end
+
+--- Core nvim_put-based paste.
+---@param direction "after"|"before"
+---@param force_line? boolean  treat the register as linewise
+local function do_put(direction, force_line)
+  local data, is_line = read_register()
+  if not data then
+    return
+  end
+  if force_line then
+    is_line = true
+  end
+  local chantype = is_line and "l" or "c"
+
+  -- While typing (insert/terminal/replace) always insert AT the cursor: that is
+  -- what "paste" means mid-sentence, and "before/after" would be nonsense.
+  if is_typing_mode() then
+    pcall(vim.api.nvim_put, data, chantype, false, true)
+    return
+  end
+
+  local row, col = unpack(vim.api.nvim_win_get_cursor(0))
+  if direction == "after" and not is_line then
+    -- Clamp so putting "after" the final character cannot error at EOL.
+    local line = vim.api.nvim_get_current_line()
+    col = math.min(col + 1, math.max(#line - 1, 0))
+    pcall(vim.api.nvim_win_set_cursor, 0, { row, col })
+  end
+  pcall(vim.api.nvim_put, data, chantype, direction == "after", true)
+end
+
+--- Put AFTER the cursor (`p`), in every mode.  Bound to <M-y>.
+function M.paste()
+  if yanky_available() then
+    return vim.cmd("normal! p")
+  end
+  do_put("after")
+end
+
+--- Put BEFORE the cursor (`P`), in every mode.  Bound to <M-Y>.
+function M.paste_before()
+  if yanky_available() then
+    return vim.cmd("normal! P")
+  end
+  do_put("before")
+end
+
+--- Linewise put after, re-indented — same as C-p in normal mode
+--- (`<Plug>(YankyPutIndentAfterLinewise)`).  Bound to <C-M-y>.
+function M.paste_linewise()
+  if yanky_available() then
+    return vim.cmd("normal! ]p")
+  end
+  -- No yanky operator outside n/x: emulate it with a linewise nvim_put and
+  -- re-indent the inserted block to the cursor line's indent.
+  local data = read_register()
+  if not data then
+    return
+  end
+  local has_put = pcall(vim.api.nvim_put, data, "l", true, true)
+  if not has_put then
+    return
+  end
+  pcall(vim.cmd, "normal! ='[")
 end
 
 return M

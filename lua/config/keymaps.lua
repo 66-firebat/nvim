@@ -3,7 +3,7 @@
 --
 --  This file contains ONLY `vim.keymap.set(...)` bind lines.  Every custom Lua
 --  function lives in `lua/config/reusable_functions.lua` (module `M`), plus the
---  dedicated modules `statuscolumn.lua`, `jumplist.lua`, and `tabs.lua`.
+--  dedicated modules `statuscolumn.lua`, `jumplist.lua`, and `bookmarks.lua`.
 --
 --  To bind a new function, require it here and add a bind line; do NOT inline
 --  function bodies.
@@ -14,6 +14,22 @@ local M = require("config.reusable_functions")
 
 local opts = { noremap = true, silent = true }
 local map = vim.keymap.set
+
+-- =============================================================================
+--  Alt (M-) chords work in EVERY mode
+-- =============================================================================
+--  The `M-` bindings used to be scoped to { "n", "t" }, so Alt+<key> was dead in
+--  insert/visual/select/operator-pending/command-line mode — most visibly
+--  `M-i` (buffer picker) not working while typing.  Alt chords are terminal-level
+--  escape sequences, so they never collide with typed text; the only reason a
+--  mode was excluded is that nobody listed it.  Every M- binding below now uses
+--  ALT_MODES so the set can never drift again.
+--
+--  Modes: n=normal, i=insert, v/x=visual+visual-block, s=select,
+--         o=operator-pending, c=command-line, t=terminal.
+--  `t` matters most: terminal buffers live in terminal-job mode by default
+--  (DeModeification keeps them there), and `M-` must reach them too.
+local ALT_MODES = { "n", "i", "v", "x", "s", "o", "c", "t" }
 
 -- Global jump ring (C-o back / C-i forward) — port of emacs/jumpring.el
 local jump = require("config.jumplist")
@@ -100,14 +116,14 @@ map("n", "<leader>rr", "<Plug>SlimeMotionSend}}", {
 -- otherwise it opens oil rooted at the focused file's directory.
 -- (broot toggle kept commented for reference)
 -- map({ "n", "t" }, "<M-e>", M.broot_toggle, { desc = "Toggle broot at file dir" })
-map({ "n", "t" }, "<M-e>", M.oil_toggle, { desc = "Toggle oil at file dir" })
+map(ALT_MODES, "<M-e>", M.oil_toggle, { desc = "Toggle oil at file dir" })
 
 -- Zoxide directory travel (Emacs M-z / my/zoxide-travel-dispatch).
--- NORMAL mode only: the picker needs a normal-mode context, and in a terminal
--- buffer you reach normal mode with <Esc> first.
 --   terminal buffer -> cd's that terminal's shell
 --   anything else   -> opens oil at the chosen directory
-map("n", "<M-z>", M.zoxide_travel, { desc = "Zoxide travel" })
+--  M.zoxide_travel stops insert/mode first, because a picker needs a
+--  normal-mode context (see its implementation).
+map(ALT_MODES, "<M-z>", M.zoxide_travel, { desc = "Zoxide travel" })
 
 -- `s` -> fuzzy search the current buffer's lines (Emacs `s` / consult-line).
 map("n", "s", M.search_line_jump, { desc = "Search buffer lines" })
@@ -167,7 +183,7 @@ vim.keymap.set("n", "'", function() M.jump_to_mark("`") end, { desc = "Jump to e
 vim.keymap.set("n", '"', function() M.jump_to_mark("'") end, { desc = "Jump to mark line start" })
 
 -- Pipes zoxide output to an oil buffer
-vim.keymap.set("n", "<M-f>", function()
+vim.keymap.set(ALT_MODES, "<M-f>", function()
   local tmp = vim.fn.tempname()
   local term = Snacks.terminal.open("zoxide query -l | fzf > " .. tmp, {
     win = {
@@ -245,27 +261,27 @@ vim.keymap.set("i", "<C-h>", "<Left>", { desc = "Move cursor left (insert)" })
 vim.keymap.set("i", "<C-l>", "<Right>", { desc = "Move cursor right (insert)" })
 
 -- Opens a vsplit terminal (current buffer left, terminal right).
-map({ "n", "t" }, "<M-T>", M.terminal_vsplit, { desc = "Terminal in vsplit (right)" })
+map(ALT_MODES, "<M-T>", M.terminal_vsplit, { desc = "Terminal in vsplit (right)" })
 
 -- Opens a terminal (Emacs M-t).
-map({ "n", "t" }, "<M-t>", M.spawn_terminal, { desc = "Terminal" })
+map(ALT_MODES, "<M-t>", M.spawn_terminal, { desc = "Terminal" })
 
 -- Smart other window (Emacs M-w): split right showing the alternate buffer if
 -- there is only one window, otherwise focus the other window.
-map({ "n", "t" }, "<M-w>", M.smart_other_window, { desc = "Other window" })
+map(ALT_MODES, "<M-w>", M.smart_other_window, { desc = "Other window" })
 
 -- Smart close window (Emacs M-W): close the current window; no-op if it is the
 -- last window in the tab.
-map({ "n", "t" }, "<M-W>", M.smart_close_window, { desc = "Close window" })
+map(ALT_MODES, "<M-W>", M.smart_close_window, { desc = "Close window" })
 
 -- Buffer picker (Alt-i) — global MRU order + MRU ranks, shared with the tab
 -- bar.  Lives in config/mru.lua so the numbering stays in one place.
-map({ "n", "t" }, "<M-i>", function()
+map(ALT_MODES, "<M-i>", function()
   require("config.mru").pick_buffers()
 end, { desc = "Buffers (MRU)" })
 
--- Recent files (Alt-r) — also available in terminal mode.
-map({ "n", "t" }, "<M-r>", function()
+-- Recent files (Alt-r).
+map(ALT_MODES, "<M-r>", function()
   Snacks.picker.recent()
 end, { desc = "Recent" })
 
@@ -274,8 +290,8 @@ end, { desc = "Recent" })
 -- enable or you'll double-bind it.
 -- vim.keymap.set("i", "<M-CR>", function() vim.cmd("Copilot panel") end, { desc = "Copilot panel" })
 
--- Kill the current buffer (Alt-k) — works in normal AND terminal mode.
-map({ "n", "t" }, "<M-k>", function()
+-- Kill the current buffer (Alt-k) — every mode.
+map(ALT_MODES, "<M-k>", function()
   local bufnr = vim.api.nvim_get_current_buf()
   -- Snacks.bufdelete handles terminals + last-window cases cleanly.
   local ok = pcall(function()
@@ -285,6 +301,21 @@ map({ "n", "t" }, "<M-k>", function()
     pcall(vim.api.nvim_buf_delete, bufnr, { force = true })
   end
 end, { desc = "Kill current buffer" })
+
+-- BOOKMARKS (config/bookmarks.lua — port of emacs/bookmarks/bookmarks.el)
+-- `M-m` alone is bound to a no-op so the prefix is a valid, self-describing
+-- mapping (which-key can label it) and an abandoned prefix does nothing at all.
+map(ALT_MODES, "<M-m>", function() end, { desc = "Bookmarks (prefix)" })
+
+-- `M-m M-m` — browse every bookmark in the Snacks picker.
+map(ALT_MODES, "<M-m><M-m>", function()
+  require("config.bookmarks").picker()
+end, { desc = "Bookmarks (picker)" })
+
+-- `M-m m` — toggle a bookmark on the cursor line (add or remove).
+map(ALT_MODES, "<M-m>m", function()
+  require("config.bookmarks").toggle()
+end, { desc = "Bookmark toggle (line)" })
 
 -- Switch to alternate buffer
 vim.keymap.set({ "n", "t", "i" }, "<C-b>", [[<Cmd>b#<CR>]], { desc = "Switch to alternate buffer" })
@@ -310,8 +341,9 @@ vim.keymap.set("n", "<leader>bo", M.close_other_buffers, { desc = "Close all oth
 -- transparent) and open it in satty (fullscreen, scroll/zoom/annotate).
 vim.keymap.set("n", "<leader>J", M.math_image_buffer, { desc = "Math -> satty equation image" })
 
--- Modes for the Alt+g git chords below: normal, visual, insert, terminal.
-local GIT_CHORD_MODES = { "n", "v", "i", "t" }
+-- Modes for the Alt+g git chords below: every mode, same as ALT_MODES above.
+-- Kept as a named alias so the git chords read clearly at the call site.
+local GIT_CHORD_MODES = ALT_MODES
 
 -- Git status picker (Snacks): one entry per `git status --porcelain` line.
 -- Enter = state-aware fugitive diff, Shift+Enter = edit file.  See
@@ -331,6 +363,15 @@ vim.keymap.set(GIT_CHORD_MODES, "<M-g>s", function()
   end
   Snacks.picker.git_status()
 end, { desc = "Git Status" })
+
+-- Paste the unnamed register in EVERY mode (Alt+y).
+-- `p` only exists in normal/visual (and there it is yanky's ring cycle); in
+-- insert/terminal mode `p` just types the letter.  These route to
+-- reusable_functions, which uses nvim_put so the behaviour is identical
+-- everywhere (and defers to yanky's <Plug> puts inside n/x, keeping the ring).
+map(ALT_MODES, "<M-y>", M.paste, { desc = "Paste after (all modes)" })
+map(ALT_MODES, "<M-Y>", M.paste_before, { desc = "Paste before (all modes)" })
+map(ALT_MODES, "<C-M-y>", M.paste_linewise, { desc = "Paste linewise after (all modes)" })
 
 -- Git pickers / tools (moved here from lua/plugins/snacks.lua so all keymaps
 -- live in one place).  Snacks loads eagerly (lazy = false), so Snacks.* is safe.

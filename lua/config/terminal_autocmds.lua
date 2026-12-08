@@ -136,12 +136,6 @@ local function setup_mru()
       local mru = require("config.mru")
       mru.touch(ev.buf)
       mru.invalidate_terminal_prog(ev.buf)
-      -- The previous winbar render may already have happened (before this buffer
-      -- was tracked), leaving a stale "?" rank on screen.  Force the winbars to
-      -- re-evaluate now that the terminal has a rank.
-      vim.schedule(function()
-        pcall(vim.api.nvim__redraw, { winbar = true, flush = true })
-      end)
     end,
   })
 
@@ -169,7 +163,7 @@ local function setup_mru()
 
   -- ── poll: ONLY the focused window's terminal ────────────────────────────
   -- One timer keyed to the focused window; when its tpgid changes, force an
-  -- immediate redraw so every winbar updates.
+  -- immediate redraw so the statusline/tabline reflect the new program.
   local poll_interval = require("config.mru").term_poll_interval
   local timer = assert((vim.uv or vim.loop).new_timer())
   timer:start(

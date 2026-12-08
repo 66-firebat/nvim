@@ -290,8 +290,8 @@ return {
         -- disabled_filetypes = { 'alpha', 'neo-tree', 'explorer'},
         always_divide_middle = true,
       },
-      -- lualine renders into statusline (bottom) as before; the tabs own winbar
-      -- (top) via config/tabs.lua.
+      -- lualine renders into the statusline (bottom).  There is no per-window
+      -- winbar / grouped tab bar any more (config/tabs.lua was removed).
       --
       -- Segment-B caps: explicit glyph components placed at the START and END
       -- of segment B.  Their colors are defined in `cap_colors` above (tweak

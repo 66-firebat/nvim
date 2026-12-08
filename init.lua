@@ -22,12 +22,18 @@ require("config.autocmds")
 require("config.terminal_autocmds").setup()
 -- Global persisted jump ring (C-o/C-i) + its VimEnter/VimLeavePre hooks.
 require("config.jumplist").setup()
+-- Persistent named bookmarks + statuscolumn glyphs (port of emacs/bookmarks).
+require("config.bookmarks").setup()
 -- Global MRU buffer list (single source of truth for tab + picker numbering).
 require("config.mru").setup()
 -- Per-mode terminal cursor colour/shape via OSC 12 + DECSCUSR (Ghostty).
 require("config.cursor").setup()
--- Per-window grouped MRU tab bar (port of emacs/MRU-tabs.el).
-require("config.tabs").setup()
+-- NOTE: the per-window grouped MRU tab bar (config/tabs.lua, a port of
+-- emacs/MRU-tabs.el) has been REMOVED.  It drew into `vim.wo.winbar`, which
+-- cost every window a header row and forced the snacks pickers to start at
+-- row 1 to avoid covering it — which is what clipped the top row of their
+-- preview pane.  Buffer navigation is now via the MRU buffer picker (<M-i>)
+-- and the tag-free statusline.
 -- Statuscolumn (direct render, no statuscol.nvim caching layer).
 require("config.statuscolumn").setup()
 

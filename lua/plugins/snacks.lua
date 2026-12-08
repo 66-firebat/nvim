@@ -28,7 +28,7 @@ end
 -- " 󰠠  <source>  " (icon + picker name, then the typed text).  Existing
 -- per-source entries in `sources` are kept; missing ones get the generic prompt.
 local PICKER_SOURCES = {
-  "autocmds", "buffers", "explorer", "cliphist", "colorschemes",
+  "autocmds", "bookmarks", "buffers", "explorer", "cliphist", "colorschemes",
   "command_history", "commands", "diagnostics", "diagnostics_buffer",
   "files", "gh_issue", "gh_pr", "gh_diff", "gh_reactions", "gh_labels",
   "gh_actions", "git_branches", "git_files", "git_grep", "git_log",
@@ -164,17 +164,32 @@ return {
           -- statusline (lualine). relative = editor, computed row/height.
           relative = "editor",
           width = 0,
-          -- Full height: row 1 (row 0 is the tabline) down to the last editor row.
+          -- Full editor height, starting at the very top row (0) and running
+          -- through the LAST row (lines - 1), so it covers lualine's statusline
+          -- the way 8b4eb56 intended instead of leaving a bare row beneath the
+          -- search bar.
+          --
+          -- NOTE: this used to start at row 1 ("row 0 is the tabline") to keep
+          -- the config/tabs.lua winbar visible.  That winbar is GONE, so row 0
+          -- is free; starting at row 1 pushed the picker one row down and
+          -- clipped the top row of the preview (the top child).
+          --
+          -- row=0 + height=lines fills rows 0..lines-1 exactly.  Keeping the old
+          -- height (lines - 1) with row=0 would stop one row short, exposing a
+          -- stray row under the search bar.
           height = function()
-            return vim.o.lines - 1
+            return vim.o.lines
           end,
-          row = 1,
+          row = 0,
           col = 0,
           border = "none",
           box = "vertical",
             { win = "preview", height = 0.5, border = { "", "-", "", "", "", "", "", "" } },
             {
               win = "list",
+              -- Keep the list's top border: the rule between the preview and the
+              -- list stays.  The line above the SEARCH BAR is the `input`
+              -- window's top border, which is removed below.
               border = { "", "-", "", "", "", "", "", "" },
               wo = {
                 number = false,
@@ -182,7 +197,11 @@ return {
                 statuscolumn = "%!v:lua.require('config.statuscolumn').render()",
               },
             },
-            { win = "input", height = 1, border = { "", "-", "", "", "", "", "", "" } },
+            -- NO top border: this is the dashed rule directly ABOVE THE SEARCH
+            -- BAR.  Border arrays are 8 chars clockwise from top-left, so index
+            -- 2 is the TOP edge: { "", "-", "", ... }.  Every other side was
+            -- already "", so the input window is now fully borderless.
+            { win = "input", height = 1, border = { "", "", "", "", "", "", "", "" } },
         },
       },
       prompt = picker_prompt("search"),
@@ -201,15 +220,16 @@ return {
               relative = "editor",
               width = 0,
               height = function()
-                return vim.o.lines - 1
+                return vim.o.lines
               end,
-              row = 1,
+              row = 0,
               col = 0,
               border = "none",
               box = "vertical",
                 { win = "preview", height = 0.5, border = { "", "-", "", "", "", "", "", "" } },
                 {
                   win = "list",
+                  -- Keep the list's top border (see the global layout above).
                   border = { "", "-", "", "", "", "", "", "" },
                   wo = {
                     number = false,
@@ -217,7 +237,9 @@ return {
                     statuscolumn = "%!v:lua.require('config.statuscolumn').render()",
                   },
                 },
-                { win = "input", height = 1, border = { "", "-", "", "", "", "", "", "" } },
+                -- NO top border (matches the global layout): removes the rule
+                -- directly above the search bar.
+                { win = "input", height = 1, border = { "", "", "", "", "", "", "", "" } },
             },
           },
           -- Git info per entry.  Snacks gets this from `git status --porcelain`
@@ -232,6 +254,19 @@ return {
           jump = { close = true },
         },
         files = { hidden = false },
+        -- Persistent named bookmarks (config/bookmarks.lua).  The finder lives
+        -- in that module so the store and its picker stay together.
+        bookmarks = {
+          finder = function(opts, ctx)
+            return require("config.bookmarks").finder(opts, ctx)
+          end,
+          -- Two-column rows: saved name on the LEFT, file (+line) pinned to the
+          -- RIGHT so the two line up regardless of length.  See M.format in
+          -- lua/config/bookmarks.lua.
+          format = function(item, picker)
+            return require("config.bookmarks").format(item, picker)
+          end,
+        },
         command_history = {
           confirm = function(picker, item)
             -- Prefer the selected item; fall back to whatever the user typed
@@ -257,15 +292,16 @@ return {
               relative = "editor",
               width = 0,
               height = function()
-                return vim.o.lines - 1
+                return vim.o.lines
               end,
-              row = 1,
+              row = 0,
               col = 0,
               border = "none",
               box = "vertical",
                 { win = "preview", height = 0.5, border = { "", "-", "", "", "", "", "", "" } },
                 {
                   win = "list",
+                  -- Keep the list's top border (see the global layout above).
                   border = { "", "-", "", "", "", "", "", "" },
                   wo = {
                     number = false,
@@ -273,7 +309,9 @@ return {
                     statuscolumn = "%!v:lua.require('config.statuscolumn').render()",
                   },
                 },
-                { win = "input", height = 1, border = { "", "-", "", "", "", "", "", "" } },
+                -- NO top border (matches the global + explorer layouts): removes
+                -- the rule directly above the search bar.
+                { win = "input", height = 1, border = { "", "", "", "", "", "", "", "" } },
             },
           },
         },
@@ -455,13 +493,17 @@ return {
     end
   end,
   keys = {
-    -- Bare `:` opens the command-history picker (insert mode, input focused).
+    -- `M-x` opens the command-history picker (like Emacs `M-x`).
+    -- NOTE: bare `:` is deliberately LEFT ALONE so the native cmdline still
+    -- works for :w, :q, ranges, %s///, etc.  The picker is the ADDITION, not a
+    -- replacement — previously `:` was captured here, which blocked the real
+    -- cmdline entirely.
     {
-      ":",
+      "<M-x>",
       function()
         Snacks.picker.command_history()
       end,
-      mode = { "n", "x" },
+      mode = { "n", "i", "v", "x", "s", "o", "c", "t" },
       desc = "Command History",
     },
     -- Top Pickers & Explorer

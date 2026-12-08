@@ -1,12 +1,12 @@
 -- =============================================================================
---  reusable_functions.lua — general-purpose functions for the nvim config
+--  general_functions.lua — general-purpose functions for the nvim config
 --
 --  This module holds every custom Lua function that is bound to a key (or
 --  exposed for manual binding).  `keymaps.lua` requires this module and keeps
 --  ONLY the `vim.keymap.set(...)` bind lines.
 --
 --  Usage from keymaps.lua:
---      local M = require("config.reusable_functions")
+--      local M = require("config.general_functions")
 --      vim.keymap.set("n", "<M-w>", M.smart_other_window, { desc = "..." })
 --
 --  NOTE: These functions are intentionally UNBOUND.  Any function that you want

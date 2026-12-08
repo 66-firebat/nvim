@@ -295,7 +295,7 @@ from them. For each, wrap it so it does `push()`/`push_entry(origin)` before and
 `M.flash_jump_f`):
 
 - **Operator-pending flash `f`** — `df` / `yf` / `cf`, bound in `keymaps.lua`
-  to `M.flash_motion` (`lua/config/reusable_functions.lua`). It calls
+  to `M.flash_motion` (`lua/config/general_functions.lua`). It calls
   `require("flash").jump({ jump = { pos = "end" } })` (default search, any
   pattern) with no recording.
 - **Flash `/` (search)** — bound in `lua/plugins/extra.lua` (`keys`).

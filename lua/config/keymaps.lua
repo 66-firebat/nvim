@@ -2,7 +2,7 @@
 --  keymaps.lua — key bindings ONLY
 --
 --  This file contains ONLY `vim.keymap.set(...)` bind lines.  Every custom Lua
---  function lives in `lua/config/reusable_functions.lua` (module `M`), plus the
+--  function lives in `lua/config/general_functions.lua` (module `M`), plus the
 --  dedicated modules `statuscolumn.lua`, `jumplist.lua`, and `bookmarks.lua`.
 --
 --  To bind a new function, require it here and add a bind line; do NOT inline
@@ -10,7 +10,7 @@
 -- =============================================================================
 
 -- Reusable general-purpose functions.
-local M = require("config.reusable_functions")
+local M = require("config.general_functions")
 
 local opts = { noremap = true, silent = true }
 local map = vim.keymap.set
@@ -109,14 +109,31 @@ map("n", "<leader>rr", "<Plug>SlimeMotionSend}}", {
 })
 
 -- FILE MANAGEMENT
--- map('n', '<leader>e', "<cmd>Fyler<cr>", { desc = 'Open Oil' })
 
--- Toggle Oil at the current file's directory (Emacs M-e).
+-- Toggle a broot session at the current file's directory (Emacs `M-e`).
+-- In a broot buffer it closes broot and returns to the buffer it was spawned
+-- from; otherwise it spawns a full-size broot terminal there.
+map(ALT_MODES, "<M-e>", M.broot_toggle, { desc = "Toggle broot at file dir" })
+
+-- Snacks explorer, rooted at the current buffer's own shell directory.
+--
+-- MOVED off <M-e> so broot could take that slot; <M-E> (Alt+Shift+e) keeps it
+-- in the same "explorer" family.  OSC 7 gives a per-buffer directory (stored in
+-- vim.b.osc7_dir), which is what a terminal's "current directory" actually is;
+-- ordinary file buffers fall back to the editor-global cwd.
+map(ALT_MODES, "<M-E>", function()
+  local dir = vim.b.osc7_dir
+  if dir and dir ~= "" and vim.fn.isdirectory(dir) == 1 then
+    Snacks.explorer({ cwd = dir })
+  else
+    Snacks.explorer()
+  end
+end, { desc = "Explorer" })
+
+-- Toggle Oil at the current file's directory.
 -- In an oil buffer it closes it and returns to the buffer oil was spawned from;
 -- otherwise it opens oil rooted at the focused file's directory.
--- (broot toggle kept commented for reference)
--- map({ "n", "t" }, "<M-e>", M.broot_toggle, { desc = "Toggle broot at file dir" })
-map(ALT_MODES, "<M-e>", M.oil_toggle, { desc = "Toggle oil at file dir" })
+map("n", "<leader>e", M.oil_toggle, { desc = "Toggle oil at file dir" })
 
 -- Zoxide directory travel (Emacs M-z / my/zoxide-travel-dispatch).
 --   terminal buffer -> cd's that terminal's shell
@@ -181,34 +198,6 @@ end, { noremap = true, desc = "[statuscolumn]: static-label line jump" })
 -- Jumps to marks (respecting mark column positions), recording to jumplist
 vim.keymap.set("n", "'", function() M.jump_to_mark("`") end, { desc = "Jump to exact mark column" })
 vim.keymap.set("n", '"', function() M.jump_to_mark("'") end, { desc = "Jump to mark line start" })
-
--- Pipes zoxide output to an oil buffer
-vim.keymap.set(ALT_MODES, "<M-f>", function()
-  local tmp = vim.fn.tempname()
-  local term = Snacks.terminal.open("zoxide query -l | fzf > " .. tmp, {
-    win = {
-      height = 0.6,
-      width = 0.8,
-      style = "terminal",
-      border = "single",
-    },
-  })
-
-  vim.api.nvim_buf_attach(term.buf, false, {
-    on_detach = function()
-      vim.schedule(function()
-        local ok, lines = pcall(vim.fn.readfile, tmp)
-        if ok and lines[1] then
-          local path = vim.trim(lines[1])
-          if path ~= "" then
-            require("oil").open(path)
-          end
-        end
-        vim.fn.delete(tmp)
-      end)
-    end,
-  })
-end)
 
 -- Exit terminal mode and go to the next buffer
 -- Terminal mode: <C-h>/<C-l> send a real Left/Right arrow to the shell, the
@@ -318,7 +307,6 @@ map(ALT_MODES, "<M-m>m", function()
 end, { desc = "Bookmark toggle (line)" })
 
 -- Switch to alternate buffer
-vim.keymap.set({ "n", "t", "i" }, "<C-b>", [[<Cmd>b#<CR>]], { desc = "Switch to alternate buffer" })
 
 -- Snacks picker spell checker
 vim.keymap.set("n", "z=", function()
@@ -367,7 +355,7 @@ end, { desc = "Git Status" })
 -- Paste the unnamed register in EVERY mode (Alt+y).
 -- `p` only exists in normal/visual (and there it is yanky's ring cycle); in
 -- insert/terminal mode `p` just types the letter.  These route to
--- reusable_functions, which uses nvim_put so the behaviour is identical
+-- general_functions, which uses nvim_put so the behaviour is identical
 -- everywhere (and defers to yanky's <Plug> puts inside n/x, keeping the ring).
 map(ALT_MODES, "<M-y>", M.paste, { desc = "Paste after (all modes)" })
 map(ALT_MODES, "<M-Y>", M.paste_before, { desc = "Paste before (all modes)" })
@@ -385,3 +373,53 @@ vim.keymap.set("n", "<leader>gd", function() Snacks.picker.git_diff() end, { des
 vim.keymap.set("n", "<leader>gf", function() Snacks.picker.git_log_file() end, { desc = "Git Log File" })
 vim.keymap.set({ "n", "v" }, "<leader>gB", function() Snacks.gitbrowse() end, { desc = "Git Browse" })
 vim.keymap.set("n", "<leader>gg", function() Snacks.lazygit() end, { desc = "Lazygit" })
+
+-- =============================================================================
+--  Emacs-style character / word movement (NORMAL MODE)
+-- =============================================================================
+--  These four are set LAST in this file and guarded by a re-assert autocmd so
+--  that nothing — a plugin ftplugin, a buffer-local map, a later global map —
+--  can silently shadow them.  See `install_movement_guards` below.
+--
+--  NOTE ON NATIVE BEHAVIOUR: <C-f>/<C-b> are Neovim's page-down/page-up in
+--  normal mode.  Rebinding them means page scrolling moves to <C-d>/<C-u>
+--  (half page) and <C-y>/<C-e> (line), which remain untouched.
+vim.keymap.set("n", "<C-f>", "l", { noremap = true, silent = true, desc = "Forward one character" })
+vim.keymap.set("n", "<C-b>", "h", { noremap = true, silent = true, desc = "Backward one character" })
+vim.keymap.set("n", "<M-f>", "w", { noremap = true, silent = true, desc = "Forward one word" })
+vim.keymap.set("n", "<M-b>", "b", { noremap = true, silent = true, desc = "Backward one word" })
+
+--- Re-assert the movement maps so they can never be shadowed.
+---
+--- WHY: in Vim the LAST mapping set for a key wins, and a BUFFER-LOCAL map
+--- always beats a global one.  A plugin's ftplugin could therefore silently
+--- steal <C-f> in, say, a git buffer.  Binding globally here is not enough, so
+--- we also stamp them buffer-locally on every BufEnter/FileType, which is the
+--- only reliable way to guarantee priority for the buffers you actually use.
+---
+--- Kept in one place so the keys are defined exactly once.
+local MOVEMENT_MAPS = {
+  { "<C-f>", "l", "Forward one character" },
+  { "<C-b>", "h", "Backward one character" },
+  { "<M-f>", "w", "Forward one word" },
+  { "<M-b>", "b", "Backward one word" },
+}
+
+local function install_movement_guards()
+  local group = vim.api.nvim_create_augroup("MovementMaps", { clear = true })
+  vim.api.nvim_create_autocmd({ "BufEnter", "FileType" }, {
+    group = group,
+    callback = function()
+      for _, m in ipairs(MOVEMENT_MAPS) do
+        vim.keymap.set("n", m[1], m[2], {
+          noremap = true,
+          silent = true,
+          buffer = 0,
+          desc = m[3],
+        })
+      end
+    end,
+  })
+end
+
+install_movement_guards()

@@ -262,7 +262,7 @@ end
 -- =============================================================================
 
 --- Shared search state: reads the `/` register (single source of truth, kept
---- in lockstep by `M.flash_jump_f` in reusable_functions.lua and by native
+--- in lockstep by `M.flash_jump_f` in general_functions.lua and by native
 --- `/ * # g* g#`).  Returns the current-match ordinal (1-based), or nil.
 ---
 --- The search counter is only shown while a search is "active"; running

@@ -517,7 +517,7 @@ function M.refresh_terminal_prog(bufnr)
 end
 
 --- Return the live cwd of a terminal buffer via /proc/<pid>/cwd (Linux).
---- Mirrors reusable_functions.terminal_cwd, kept here so mru owns terminal
+--- Mirrors general_functions.terminal_cwd, kept here so mru owns terminal
 --- naming without a cross-module dependency cycle.
 ---@param bufnr integer
 ---@return string|nil

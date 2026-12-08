@@ -8,7 +8,7 @@ local nvim_set_hl = api.nvim_set_hl
 require("config.vimtex.config")
 require("config.highlight_groups.highlights")
 -- Panes parity (wrap/truncation glyph + divider color), port of emacs/panes.el
-require("config.reusable_functions").setup_pane_glyphs()
+require("config.general_functions").setup_pane_glyphs()
 -- Set up LSP servers
 require("config.lsp.luals")
 -- require("config.lsp.pylsp")

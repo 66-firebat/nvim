@@ -117,7 +117,7 @@ That is why it runs comfortably on the CPU in ~90 ms.
 
 The script needs Python with `numpy`, `tokenizers` and `safetensors`. All three
 are packaged in nixpkgs, but **`model2vec` itself is not** — so
-`scripts/bookmark_suggest.py` re-implements the ~20-line forward pass directly:
+`lua/config/neural_bookmarks/bookmark_suggest.py` re-implements the ~20-line forward pass directly:
 
 ```python
 ids = [i for i in tok.encode(text).ids if i not in (101, 102)]  # drop [CLS]/[SEP]
@@ -216,7 +216,7 @@ read at runtime. Edit them in the neural_bookmarks folder, not in
 | Bookmark store (names + positions) | `stdpath("data")/bookmarks.json` |
 | Cached Python interpreter path | `stdpath("cache")/bookmark_python.txt` |
 | Embedding model (~30 MB) | HuggingFace cache, e.g. `~/.cache/huggingface/hub/models--minishlab--potion-base-8M/` |
-| Suggestion script | `git_repositories/nvim/scripts/bookmark_suggest.py` |
+| Suggestion script | `lua/config/neural_bookmarks/bookmark_suggest.py` |
 | Module + options | `lua/config/neural_bookmarks/` |
 | Nix environment | `flake.nix` (this repo) → `devShells.bookmarks` + `packages.bookmarks-python` |
 

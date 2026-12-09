@@ -37,8 +37,8 @@ end
 
 
 -- ── Neural name suggestions ─────────────────────────────────────────────────
---  See the README section "Neural Bookmarks".  In short: scripts/
---  bookmark_suggest.py ranks CANDIDATE names by cosine similarity (static
+--  See the README section "Neural Bookmarks".  In short:
+--  bookmark_suggest.py (sibling module) ranks CANDIDATE names by cosine similarity (static
 --  Model2Vec embeddings, CPU only) between the candidate and the code under
 --  the cursor + surrounding context.  The candidates are your existing
 --  bookmark names plus a phrase built from the first `n_words` words of the

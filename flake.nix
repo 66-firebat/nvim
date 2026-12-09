@@ -6,13 +6,13 @@
   # ===========================================================================
   #  Almost everything in this config is plain Lua with no build step.  The one
   #  exception is the NEURAL BOOKMARK feature (lua/config/neural_bookmarks/,
-  #  scripts/bookmark_suggest.py), which needs a Python that can import numpy,
+  #  lua/config/neural_bookmarks/bookmark_suggest.py), which needs a Python that can import numpy,
   #  tokenizers and safetensors to run static (Model2Vec) embeddings on the CPU.
   #
   #  `model2vec` itself is NOT packaged in nixpkgs — but all three of its real
   #  dependencies are, and Model2Vec has no neural network at inference time
   #  (it is a token->vector lookup table averaged and L2-normalised).  So
-  #  scripts/bookmark_suggest.py re-implements the ~20-line forward pass and we
+  #  lua/config/neural_bookmarks/bookmark_suggest.py re-implements the ~20-line forward pass and we
   #  only need the three libraries.  That reimplementation was verified against
   #  the real `model2vec` package for minishlab/potion-base-8M and matches to
   #  cosine 1.000000.
@@ -56,7 +56,7 @@
         packages = [ (python pkgs) ];
         shellHook = ''
           echo "nvim-bookmarks: python with numpy/tokenizers/safetensors/huggingface-hub"
-          echo "  test: echo '{\"line\":\"x\",\"names\":[\"a\"]}' | python3 scripts/bookmark_suggest.py"
+          echo "  test: echo '{\"line\":\"x\",\"names\":[\"a\"]}' | python3 lua/config/neural_bookmarks/bookmark_suggest.py"
         '';
       };
     in

@@ -2,7 +2,7 @@
 --  neural_bookmarks/suggest.lua — neural bookmark-name suggestions
 -- =============================================================================
 --  Ranks candidate names by semantic similarity to the code under the cursor,
---  using scripts/bookmark_suggest.py (static Model2Vec embeddings, CPU only).
+--  using bookmark_suggest.py (static Model2Vec embeddings, CPU only).
 --  See the "Neural Bookmarks" section of the README for the full explanation,
 --  the Nix setup, and the tunable parameters.
 --
@@ -174,11 +174,14 @@ function M.rank_names(line, names)
     n_words = tonumber(cfg.n_words) or 66,
   })
 
-  -- <repo>/lua/config/neural_bookmarks/suggest.lua -> four levels up gives
-  -- <repo>, so the script path is <repo>/scripts/bookmark_suggest.py.
+  -- The scorer lives in the SAME DIRECTORY as this module, so the path is just
+  -- one level up from this file.  (Deriving it this way rather than counting
+  -- `:h` steps to the repo root removes a whole class of off-by-one bug — an
+  -- earlier version counted wrong and silently resolved to a nonexistent path,
+  -- making every suggestion quietly return nil.)
   local script = vim.fn.fnamemodify(
-    debug.getinfo(1, "S").source:sub(2), ":h:h:h:h"
-  ) .. "/scripts/bookmark_suggest.py"
+    debug.getinfo(1, "S").source:sub(2), ":h"
+  ) .. "/bookmark_suggest.py"
 
   local res = vim.system({ py, script }, {
     stdin = payload,

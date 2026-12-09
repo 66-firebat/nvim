@@ -267,6 +267,9 @@ function M.pick_name(line, on_choose)
   local thr = tonumber(cfg.noise_threshold) or 0.35
   local seen = {}
   local line_entry = (line ~= "") and vim.trim(line) or nil
+  -- The UNTRUNCATED source line, carried on every item so the preview can show
+  -- the real context rather than the shortened name.
+  local raw_line = line
   local name_chars = tonumber(cfg.max_name_chars) or 70
 
   -- Shorten a candidate for DISPLAY only.  `bookmark_suggest.py` already
@@ -297,7 +300,8 @@ function M.pick_name(line, on_choose)
       -- NOTE: the field is `sim`, NOT `score`.  snacks' matcher owns
       -- `item.score` and overwrites it (1000 = DEFAULT_SCORE when the query is
       -- empty), so a cosine value stored there is lost and renders as "1000.00".
-      items[#items + 1] = { text = key, sim = sim or 0 }
+      -- `line_text` is what the preview pane renders (see the picker config).
+      items[#items + 1] = { text = key, sim = sim or 0, line_text = raw_line }
     end
 
     if ranked then
@@ -350,9 +354,71 @@ function M.pick_name(line, on_choose)
   picker = Snacks.picker.pick({
     title = "bookmark_ID",
     prompt = "%#PickerPrompt# 󰃀 %#PickerPromptStartCap# %#PickerPromptLabel#bookmark_ID%#PickerPromptEndCap#█ : %*",
-    -- NO PREVIEW: these items are plain strings, not files.  snacks' default
-    -- file previewer raises "Item has no `file`" and wedges the picker.
-    layout = { preview = false },
+    -- Custom preview: show the LINE being bookmarked.
+    --
+    -- Items are plain strings, so snacks' default FILE previewer raises
+    -- "Item has no `file`" and wedges the picker.  Rather than disabling the
+    -- pane (which is what we did first, and it left you choosing blind), render
+    -- the source line ourselves — that is the context you actually need when
+    -- deciding what to name the bookmark.
+    preview = function(ctx)
+      local text = ctx.item and ctx.item.line_text or ""
+      ctx.preview:reset()
+      ctx.preview:set_title(" bookmarked line ")
+      -- Wrap so a 1200-char LaTeX paragraph is readable instead of one long
+      -- clipped line.  `wrap` + a real newline-split is enough; snacks renders
+      -- the buffer as-is.
+      -- The preview pane reports its width including borders; leave a small
+      -- margin so a line never wraps on its own.
+      local width = math.max(40, (ctx.preview.win and ctx.preview.win:win_get_width() or 80) - 3)
+
+      local wrapped = {}
+
+      --- Push TEXT, hard-splitting it if a single token is wider than the pane.
+      --- Every line goes through here, so nothing can bypass the width limit.
+      local function push(text)
+        while vim.fn.strchars(text) > width do
+          local head = vim.fn.strcharpart(text, 0, width)
+          if head == "" then
+            break
+          end
+          wrapped[#wrapped + 1] = head
+          text = vim.fn.strcharpart(text, vim.fn.strchars(head))
+        end
+        wrapped[#wrapped + 1] = text
+      end
+
+      for _, para in ipairs(vim.split(text, "\n", { plain = true })) do
+        if para == "" then
+          wrapped[#wrapped + 1] = ""
+        else
+          local line = ""
+          for word in para:gmatch("%S+") do
+            if line == "" then
+              line = word
+            -- `strdisplaywidth`, not `#`/`strchars`: these lines contain
+            -- multi-byte glyphs (™) whose byte length exceeds their width.
+            -- `strchars`, NOT `strdisplaywidth`: the latter is computed with
+            -- the CURRENT window's options ('number', 'list', 'tabstop'), so
+            -- measured from inside the picker it returned widths ~6 cells
+            -- larger than the text actually occupies, and lines that were 76
+            -- cells got counted as 82.  The preview renders plain text with no
+            -- tabs, so character count IS the display width here.
+            elseif vim.fn.strchars(line) + 1 + vim.fn.strchars(word) <= width then
+              line = line .. " " .. word
+            else
+              push(line)
+              line = word
+            end
+          end
+          if line ~= "" then
+            push(line)
+          end
+        end
+      end
+
+      ctx.preview:set_lines(wrapped)
+    end,
     items = items,
     format = function(item)
       -- Score FIRST.  Appending it after the name pushed it off the right edge

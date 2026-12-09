@@ -54,7 +54,12 @@ SPECIAL_TOKEN_IDS = {101, 102}
 # only safety limits against pathological input; the caller controls the real
 # values via `context_lines` / `n_words` (see lua/config/options.lua).
 MAX_CONTEXT_LINES = 66
-MAX_LINE_CHARS = 400
+MAX_LINE_CHARS = 4000
+
+# NOTE: this bounds the CONTEXT lines (and the query), not the candidate source.
+# It used to be 400, which silently cut a 1200-char LaTeX paragraph down to its
+# opening sentence before any candidate was built.  The line is now processed in
+# full; `max_name_chars` is what keeps the RESULT short.
 
 # Longest suggestion returned, in characters.  A candidate built from the first
 # N words of a long paragraph can run to hundreds of characters, which is
@@ -141,7 +146,7 @@ def main() -> None:
         _fail(f"bad input: {exc}")
         return
 
-    line = (payload.get("line") or "")[:MAX_LINE_CHARS]
+    line = (payload.get("line") or "")
     context = payload.get("context") or []
     names = payload.get("names") or []
 
@@ -150,20 +155,35 @@ def main() -> None:
     n_words = int(payload.get("n_words") or 0)
     max_name_chars = int(payload.get("max_name_chars") or MAX_NAME_CHARS)
 
-    if not line or not names:
+    if not line:
         json.dump({"results": []}, sys.stdout)
         return
 
-    # `n_words` adds a candidate phrase made of the first N words of the
-    # bookmarked line.  This is what lets BUFFER TEXT propose names, not just
-    # your previously-used bookmark names: a long line contributes its opening
-    # N words as a name-shaped candidate.
+    # ── Candidates derived from the LINE ────────────────────────────────────
+    # A long paragraph (a LaTeX abstract can be 1200 chars on ONE line) must not
+    # collapse to a single candidate: `n_words = 66` of a 180-word line yields
+    # one giant phrase, leaving the picker with nothing to choose between.
+    #
+    # So the line contributes a small family of name-shaped phrases instead —
+    # a few word-counts, plus the sentence's leading clause.  Each is scored
+    # independently, which is what gives the picker real options.
     if n_words > 0:
         words = line.split()
-        if words:
-            phrase = " ".join(words[:n_words])
+        # Distinct lengths, from a short label up to the configured cap.  Kept
+        # to a handful so the model does not spend time on near-identical
+        # prefixes (they all shorten to the same string anyway).
+        spans = [n for n in (4, 6, 8, 10, 12, 16) if n < n_words]
+        spans.append(n_words)
+        for n in spans:
+            phrase = " ".join(words[:n])
             if phrase and phrase not in names:
                 names.append(phrase)
+
+        # The first clause before a comma/semicolon is often the cleanest
+        # human-readable summary of a long sentence.
+        lead = line.split(",")[0].strip()
+        if lead and lead != line and lead not in names:
+            names.append(lead)
 
     # Shorten long candidates ONCE, here, so scoring and the returned names use
     # the same string.  An ellipsis marks the cut; `max_name_chars <= 0` means

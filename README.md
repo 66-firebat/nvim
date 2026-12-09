@@ -97,16 +97,36 @@ work exactly as before.
 ## How it works
 
 ```
-  cursor line + N lines of context
+  word under the cursor (± `query_context_words`)
              │
+   ┌─────────┴──────────────────────────────────────────────────────────┐
+   │                        bookmark_suggest.py                         │
+   │                                                                    │
+   │  QUERY   = cursor word + N words either side                       │
+   │                                                                    │
+   │  CANDIDATES                                                        │
+   │    1. spaCy noun chunks     "web-based dashboard"   ← prose units  │
+   │    2. clause split          "monitoring platform"   ← no-NLP path  │
+   │    3. existing bookmark names                       ← your prior   │
+   │                                                                    │
+   │  SCORE   = cosine(candidate, query) via static embeddings          │
+   └─────────┬──────────────────────────────────────────────────────────┘
              ▼
-   ┌──────────────────────┐    candidates: existing bookmark names
-   │ bookmark_suggest.py  │◄── + noun phrases / clauses from the line
-   └──────────────────────┘
-             │  cosine similarity (static embeddings, CPU)
+   ranked, filtered by `noise_threshold`, capped at `max_results`
              ▼
-   ranked names ──► filtered by `noise_threshold` ──► Snacks picker
+        Snacks picker (score first, source line in the preview)
 ```
+
+**Two independent models are involved, and they do different jobs:**
+
+| Stage | Model | Job | Cost |
+|---|---|---|---|
+| candidate extraction | **spaCy** `en_core_web_sm` | find grammatical noun phrases | ~100–150 ms |
+| ranking | **Model2Vec** `potion-base-8M` | score each candidate against the query | ~90 ms |
+
+Neither is a generative LLM. spaCy *labels* words (this is a noun, this phrase
+is a noun chunk); Model2Vec *looks up* vectors in a table. Together they can
+only re-arrange words you already wrote — they never invent a name.
 
 The model is **`minishlab/potion-base-8M`** — a *static* embedding model
 (Model2Vec). There is **no neural network at inference time**: a token is
@@ -115,8 +135,9 @@ That is why it runs comfortably on the CPU in ~90 ms.
 
 ## Why the flake has to be built
 
-The script needs Python with `numpy`, `tokenizers` and `safetensors`. All three
-are packaged in nixpkgs, but **`model2vec` itself is not** — so
+The script needs Python with `numpy`, `tokenizers`, `safetensors`, `spacy` and
+the `en_core_web_sm` model. All five are packaged in nixpkgs, but
+**`model2vec` itself is not** — so
 `lua/config/neural_bookmarks/bookmark_suggest.py` re-implements the ~20-line forward pass directly:
 
 ```python
@@ -156,6 +177,98 @@ Neovim resolves the interpreter in this order:
 > If the ML side is unavailable for any reason (no Nix, no model, timeout,
 > bad JSON), the picker silently falls back to the plain text prompt. Bookmarks
 > never depend on this feature working.
+
+## spaCy integration
+
+Candidate names come from **spaCy** (`en_core_web_sm`), which parses the line
+and hands back its **noun chunks**:
+
+```
+"Students will design and integrate sensor interfaces, develop data analytics"
+    ↓ noun_chunks
+"sensor interfaces", "data analytics capabilities"
+```
+
+That is the whole reason spaCy is here. The obvious alternative — "take the
+first N words of the line" — can only ever produce **prefixes**, so a 160-word
+paragraph yielded five candidates that were the same opening sentence cut at
+five different lengths. One candidate, rendered five times. Noun chunks are the
+grammatical units a person actually names things after, and they can come from
+anywhere in the paragraph.
+
+### Why both spaCy and Model2Vec
+
+They are not redundant and neither replaces the other:
+
+| | spaCy | Model2Vec |
+|---|---|---|
+| question answered | *what are the noun phrases?* | *which phrase matches the query?* |
+| output | spans of the input text | a 256-dim vector per phrase |
+| can invent words | no | no |
+
+spaCy produces the **candidates**; Model2Vec **orders** them. Removing either
+breaks the feature.
+
+### It is optional at runtime
+
+`_get_nlp()` returns `None` if the import or the model fails, and
+`_line_candidates()` then falls back to **clause splitting** on `, ; : — ( )`.
+That path needs no model at all and still produces usable names — just coarser
+ones. A one-line warning goes to stderr:
+
+```
+bookmark_suggest: spaCy unavailable (...); using clauses
+```
+
+Consequence worth knowing: **a broken spaCy does not raise an error you will
+notice.** The picker keeps working, the suggestions are merely worse. If
+candidates suddenly look like raw comma slices, check the version:
+
+```bash
+P=$(cat ~/.cache/nvim/bookmark_python.txt)/bin/python3
+$P -c "import spacy; print(spacy.__version__)"
+```
+
+### Where it is declared — TWO places
+
+Both must be kept in sync, because they serve different consumers:
+
+| File | Consumer |
+|---|---|
+| `flake.nix` (this repo) | Neovim at runtime — what actually gets imported |
+| `../../../modules/packages.nix` (NixOS dotfiles) | your interactive shell / system profile |
+
+`flake.nix` is the one that matters for the feature. `packages.nix` is for you
+to poke at it by hand.
+
+### The cache-staleness trap (important)
+
+`stdpath("cache")/bookmark_python.txt` stores the interpreter path. Adding
+spaCy produced a **different** Nix store path while the old one stayed valid and
+executable — so a plain `executable()` check happily reused the pre-spaCy
+environment, `import spacy` failed, and the suggester silently degraded. That
+actually happened.
+
+`_cached_path_is_current()` now asks Nix what the path *should* be and compares
+(~35 ms once the flake eval cache is warm). On mismatch the cache file is
+deleted and rebuilt. If you ever edit `flake.nix` while debugging and the
+suggestions look wrong, this is the mechanism to suspect — and deleting the
+cache file always forces a clean re-resolve:
+
+```bash
+rm ~/.cache/nvim/bookmark_python.txt
+```
+
+### Limits
+
+- **English only** — `en_core_web_sm` is an English model.
+- **Trained on prose, not code.** On `local x = foo(bar)` noun chunks are
+  meaningless; the clause fallback is not much better. This feature is aimed at
+  documents (Markdown, LaTeX, notes), not source files.
+- **LaTeX markup is not stripped.** `\textbf{Aqua Insights}` may chunk oddly.
+  Deliberate for now — the raw line is what gets parsed.
+- **`sm` is the small model.** `md`/`lg` would be more accurate at 3–15× the
+  size and load time; `sm` keeps the picker responsive.
 
 ## Module layout
 
@@ -199,11 +312,11 @@ read at runtime. Edit them in the neural_bookmarks folder, not in
 
 ### Why these defaults
 
-- **`context_lines = 66`** — a single line is often too little signal (`}`, or
-  `return`). A screenful of surrounding code carries the actual intent. In
-  testing, adding context moved an unrelated guess (`deduplication`) from noise
-  to **0.645**. The cursor line is double-weighted in the query, so more context
-  cannot drown it out.
+- **`context_lines = 66`** — lines of surrounding buffer sent as extra context.
+  Note this now only affects the QUERY, and only when `query_context_words` is
+  `-1` (whole-line mode): the normal query is built from the cursor word, not
+  from the buffer. It stays because whole-line mode is still reachable and some
+  lines genuinely need the paragraph around them.
 - **`query_context_words = 3`** — the query is the WORD UNDER THE CURSOR
   plus this many words either side, not the whole line. A 160-word
   paragraph mentions twenty topics, so a whole-line query dilutes the
@@ -217,8 +330,8 @@ read at runtime. Edit them in the neural_bookmarks folder, not in
 - **`max_results = 6`** — enough to cover the plausible namings for a line
   without becoming a wall of low-confidence noise. It is an upper bound: the
   list is topped up from your existing bookmark names when the model scores few
-  above the threshold, and always includes the raw line, so the picker is never
-  empty and never shows duplicates.
+  above the threshold, so it is usually full. It is a **hard cap** on the whole
+  list, enforced in the scorer as well as in Lua.
 - **`max_name_chars = 70`** — a candidate built from a long paragraph can run
   to hundreds of characters. That is unreadable in a picker row and, worse,
   hides the difference between similar names: two names sharing a 100-char
@@ -232,12 +345,18 @@ read at runtime. Edit them in the neural_bookmarks folder, not in
 | Bookmark store (names + positions) | `stdpath("data")/bookmarks.json` |
 | Cached Python interpreter path | `stdpath("cache")/bookmark_python.txt` |
 | Embedding model (~30 MB) | HuggingFace cache, e.g. `~/.cache/huggingface/hub/models--minishlab--potion-base-8M/` |
+| spaCy English model (~12 MB) | the Nix store, pulled in by `flake.nix`; no separate download |
+| spaCy / Model2Vec Python env | `/nix/store/…-python3-3.14.10-env`, resolved as described above |
 | Suggestion script | `lua/config/neural_bookmarks/bookmark_suggest.py` |
 | Module + options | `lua/config/neural_bookmarks/` |
 | Nix environment | `flake.nix` (this repo) → `devShells.bookmarks` + `packages.bookmarks-python` |
 
-The model is downloaded **once** on first use and then read from the local
-HuggingFace cache; nothing is sent anywhere afterwards.
+The Model2Vec model is downloaded **once** on first use and then read from the
+local HuggingFace cache; nothing is sent anywhere afterwards. The spaCy model is
+not downloaded at all — it is a Nix store path baked into the interpreter
+environment.
+
+Everything here is local: no API keys, no network calls after the first run.
 
 ## Tests
 
@@ -255,7 +374,7 @@ Plain headless Neovim scripts — no framework, no dependencies. Each
 | `test_verify.lua` | The full `ok`/`moved`/`changed`/`missing` matrix (14 cases), including reindent-only and whole-file-rewrite. |
 | `test_store.lua` | Add → save → reload round-trip; fingerprint capture; path dropped when its last record is deleted. |
 | `test_glyphs.lua` | Glyph codepoints are exactly U+F012C / U+F0055 / U+F03EB / U+F0156 and mutually distinct; existence-cache lifecycle (loaded buffer suppresses staleness, wiped buffer does not). |
-| `test_suggest.lua` | Cursor-word extraction, candidate generation, existing names entering the vocabulary, and every degradation path (disabled / no python / no candidates) returning `nil` instead of raising. |
+| `test_suggest.lua` | `cursor_word()` including the nearest-word-to-the-left fallback; existing names entering the vocabulary; ranking still works with an EMPTY vocabulary (line chunks come from the scorer); every degradation path returning `nil` instead of raising. |
 
 `harness.lua` holds the shared assertions and an `H.sandbox()` helper that
 redirects `stdpath("data")`/`stdpath("cache")` into a temp directory, so the
@@ -263,7 +382,12 @@ suite never touches your real `bookmarks.json`.
 
 ## Known limits
 
-The model ranks *candidates* — it cannot invent a name. For a line with no
-semantic content (`x = x + 1`, a lone `}`), no suggestion will clear the
-threshold, and you will simply see the raw line as the only entry to edit. That
-is the intended behaviour, not a failure.
+**Neither model can invent a name.** spaCy extracts spans of your own text and
+Model2Vec only scores them, so a line with no semantic content (`x = x + 1`, a
+lone `}`, a bare `return`) yields no candidate worth showing. When that happens
+the picker falls back to your existing bookmark names, and if those are few the
+list is simply short.
+
+That is intended, not a failure — and it is why **typing works**: press Enter
+with any string in the search box and it becomes the bookmark name, even if no
+row matches. The suggester is a convenience, not a gate.

@@ -62,48 +62,63 @@ function M.add(name, buf)
   local lnum, col = unpack(api.nvim_win_get_cursor(0))
   local line = api.nvim_get_current_line()
 
-  if not name or name == "" then
-    -- Neural picker first (see "Neural Bookmarks" in the README); it falls
-    -- back to the plain prompt internally if python/ML is unavailable.
-    name = Suggest.pick_name(line:match("^%s*(.-)%s*$"))
-    if not name or name == "" then
+  -- Everything below is a closure so it can run either immediately (an explicit
+  -- name) or from the picker's confirm callback.  The picker is asynchronous —
+  -- it does NOT return a name — so writing straight-line code here would save
+  -- nothing (that was the bug: `pick_name()` returned nil, so no bookmark, no
+  -- glyph, nothing in the list).
+  local function commit(chosen)
+    if not chosen or chosen == "" then
       return
     end
-  end
+    local list = Store.ensure_list(key)
 
-  local list = Store.ensure_list(key)
+    -- Capture the surrounding lines too: a single line is ambiguous ("}" or ""
+    -- appears everywhere), so verification later needs neighbours to tell
+    -- whether a match really is this bookmark or a coincidence.
+    local all = api.nvim_buf_get_lines(buf, 0, -1, false)
+    local anchor, ctx = Verify.make_fingerprint(all, lnum)
+    -- Store the RAW line as `line` (shown in the picker) but keep the normalised
+    -- anchor for comparison, so re-indentation never reads as a change.
+    local record = {
+      name = chosen,
+      lnum = lnum,
+      col = col,
+      line = line,
+      anchor = anchor,
+      ctx = ctx,
+    }
 
-  -- Capture the surrounding lines too: a single line is ambiguous ("}" or ""
-  -- appears everywhere), so verification later needs neighbours to tell whether
-  -- a match really is this bookmark or a coincidence.
-  local all = api.nvim_buf_get_lines(buf, 0, -1, false)
-  local anchor, ctx = Verify.make_fingerprint(all, lnum)
-  -- Store the RAW line as `line` (shown in the picker) but keep the normalised
-  -- anchor for comparison, so re-indentation never reads as a change.
-  local record = {
-    name = name,
-    lnum = lnum,
-    col = col,
-    line = line,
-    anchor = anchor,
-    ctx = ctx,
-  }
-
-  -- Replace an existing bookmark of the same name in this file.
-  for i, bm in ipairs(list) do
-    if bm.name == name then
-      list[i] = record
-      Verify.invalidate(buf)
-      Store.save()
-      M.refresh()
-      return
+    -- Replace an existing bookmark of the same name in this file.
+    for i, bm in ipairs(list) do
+      if bm.name == chosen then
+        list[i] = record
+        Verify.invalidate(buf)
+        Store.save()
+        M.refresh()
+        return
+      end
     end
+
+    list[#list + 1] = record
+    Verify.invalidate(buf)
+    Store.save()
+    M.refresh()
   end
 
-  list[#list + 1] = record
-  Verify.invalidate(buf)
-  Store.save()
-  M.refresh()
+  if name and name ~= "" then
+    return commit(name)
+  end
+
+  -- No name given: open the neural suggestion picker.  `commit` runs from its
+  -- confirm callback, after the float has closed.
+  Suggest.pick_name(line:match("^%s*(.-)%s*$"), function(chosen)
+    -- The picker closes first; run the write on the next tick so the float is
+    -- fully gone before we redraw the gutter.
+    vim.schedule(function()
+      commit(chosen)
+    end)
+  end)
 end
 
 --- Toggle a bookmark on the cursor line.  With no name, removes every bookmark

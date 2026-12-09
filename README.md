@@ -193,6 +193,8 @@ read at runtime. Edit them in the neural_bookmarks folder, not in
 | `context_lines` | `66` | Lines of buffer context (split above/below the cursor) fed to the model alongside the cursor line. |
 | `n_words` | `66` | How many leading words of the cursor line become an extra *candidate name*. |
 | `noise_threshold` | `0.35` | Minimum cosine score for a suggestion to be shown. |
+| `max_results` | `6` | How many suggestions the picker offers. |
+| `max_name_chars` | `70` | Longest suggestion, in characters (truncated in the scorer with `…`). `0` = no limit. |
 | `python` | `""` | Explicit interpreter path. Empty = auto-detect (see above). |
 
 ### Why these defaults
@@ -208,6 +210,16 @@ read at runtime. Edit them in the neural_bookmarks folder, not in
 - **`noise_threshold = 0.35`** — measured clusters: related names score
   **0.50–0.75**, unrelated ones **0.04–0.20**. `0.35` sits in the empty gap
   between them, so genuine matches survive and noise is dropped.
+- **`max_results = 6`** — enough to cover the plausible namings for a line
+  without becoming a wall of low-confidence noise. It is an upper bound: the
+  list is topped up from your existing bookmark names when the model scores few
+  above the threshold, and always includes the raw line, so the picker is never
+  empty and never shows duplicates.
+- **`max_name_chars = 70`** — a candidate built from a long paragraph can run
+  to hundreds of characters. That is unreadable in a picker row and, worse,
+  hides the difference between similar names: two names sharing a 100-char
+  prefix look identical once the row is clipped by the window width.
+  Truncation happens in the scorer so the name you see is the name stored.
 
 ## Where the data lives
 

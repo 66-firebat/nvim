@@ -45,8 +45,6 @@ local changed = {}
 ---@param s string?
 ---@return string
 -- Line normalisation lives in config/fuzzy.lua (shared with the scorer).
-local Fuzzy = require("config.fuzzy")
-local Glyphs = require("config.neural_bookmarks.glyphs")
 local normalise = Fuzzy.normalise
 -- Does LINE look like an edited version of ANCHOR rather than a different line?
 -- Coverage >= Fuzzy.THRESHOLD means "same line, edited" (see config/fuzzy.lua).
@@ -437,9 +435,9 @@ function M.line_glyph(lnum, buf)
     return nil
   end
   if count == 1 then
-    return M.GLYPH_SINGLE, "BookmarksSingle"
+    return Store.GLYPH_SINGLE, "BookmarksSingle"
   end
-  return M.GLYPH_MULTI, "BookmarksMulti"
+  return Store.GLYPH_MULTI, "BookmarksMulti"
 end
 
 -- ── Staleness ───────────────────────────────────────────────────────────────

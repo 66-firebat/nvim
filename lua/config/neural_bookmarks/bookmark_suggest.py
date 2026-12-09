@@ -56,6 +56,12 @@ SPECIAL_TOKEN_IDS = {101, 102}
 MAX_CONTEXT_LINES = 66
 MAX_LINE_CHARS = 400
 
+# Longest suggestion returned, in characters.  A candidate built from the first
+# N words of a long paragraph can run to hundreds of characters, which is
+# unreadable in a picker row and hides the difference between similar names
+# (two names sharing a 100-char prefix look identical once the row is clipped).
+MAX_NAME_CHARS = 70
+
 
 def _fail(msg: str) -> None:
     """Emit an empty result and log to stderr (never break the caller)."""
@@ -142,6 +148,7 @@ def main() -> None:
     # Caller-controlled limits (see lua/config/options.lua).
     context_lines = int(payload.get("context_lines") or MAX_CONTEXT_LINES)
     n_words = int(payload.get("n_words") or 0)
+    max_name_chars = int(payload.get("max_name_chars") or MAX_NAME_CHARS)
 
     if not line or not names:
         json.dump({"results": []}, sys.stdout)
@@ -157,6 +164,24 @@ def main() -> None:
             phrase = " ".join(words[:n_words])
             if phrase and phrase not in names:
                 names.append(phrase)
+
+    # Shorten long candidates ONCE, here, so scoring and the returned names use
+    # the same string.  An ellipsis marks the cut; `max_name_chars <= 0` means
+    # "no limit".
+    def shorten(text: str) -> str:
+        text = " ".join(str(text).split())
+        if 0 < max_name_chars < len(text):
+            return text[: max_name_chars - 1].rstrip() + "\u2026"
+        return text
+
+    names = [shorten(n) for n in names]
+    # Shortening can collapse two different long names onto the same prefix;
+    # drop the repeats so the picker never shows the same row twice.
+    deduped: list[str] = []
+    for n in names:
+        if n and n not in deduped:
+            deduped.append(n)
+    names = deduped
 
     # The query is the bookmarked line PLUS nearby context: a single line is
     # often too little signal ("}" or "return"), while the surrounding block

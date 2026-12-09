@@ -44,6 +44,25 @@ M.defaults = {
   -- 0.04-0.20 for unrelated ones.  0.35 sits in the empty gap between them.
   noise_threshold = 0.35,
 
+  -- How many suggestions the name picker shows.
+  --
+  -- WHY 6: enough to cover the plausible namings for a line without turning
+  -- the picker into a wall of low-confidence noise.  Suggestions are sorted by
+  -- score and already filtered by `noise_threshold`, so this is an upper bound
+  -- — a line with nothing relevant may show fewer (it always shows at least
+  -- the raw line, so the picker is never empty).
+  max_results = 6,
+
+  -- Longest suggestion, in characters (applied in bookmark_suggest.py).
+  --
+  -- WHY 70: a candidate built from a long paragraph can run to hundreds of
+  -- characters, which is unreadable in a picker row and actively hides the
+  -- difference between similar names — two names sharing a 100-char prefix look
+  -- identical once the row is clipped by the window width.  Truncation happens
+  -- in the scorer with an ellipsis (…) so what you see is what gets stored.
+  -- Set 0 for no limit.
+  max_name_chars = 70,
+
   -- Pre-built Python environment.  Empty = auto-detect (see README "Neural
   -- Bookmarks"): a cached store path, else `nix build` once.
   python = "",

@@ -27,6 +27,8 @@ local function nb_cfg()
     context_lines = 66,
     n_words = 66,
     noise_threshold = 0.35,
+    max_results = 6,
+    max_name_chars = 70,
     python = "",
   }
 end
@@ -163,25 +165,28 @@ function M.candidate_names(line)
   return out
 end
 
---- Ask the python scorer to rank NAMES against LINE + context.
---- Returns nil on any failure so the caller can fall back.
+--- Absolute path to the scorer script.
+---
+--- It is a SIBLING of this module, so one `:h` up from this file is enough.
+--- (Deriving it this way rather than counting `:h` steps to the repo root
+--- removes a whole class of off-by-one bug — an earlier version counted wrong,
+--- resolved to a nonexistent path, and made every suggestion silently nil.)
+---@return string
+function M._script_path()
+  return vim.fn.fnamemodify(
+    debug.getinfo(1, "S").source:sub(2), ":h"
+  ) .. "/bookmark_suggest.py"
+end
+
+--- Build the JSON request body for the scorer.
+---
+--- Split out from the RPC so the blocking (`rank_names`) and non-blocking
+--- (`pick_name`) paths send byte-identical requests.
 ---@param line string
 ---@param names string[]
----@return {name:string, score:number}[]?
-function M.rank_names(line, names)
+---@return string payload
+function M._rank_payload(line, names)
   local cfg = nb_cfg()
-  if cfg.enabled == false then
-    return nil
-  end
-  if #names == 0 then
-    return nil
-  end
-
-  local py = M.find_python()
-  if not py then
-    return nil
-  end
-
   -- Context: `context_lines` total, split above/below the cursor.
   local ctx_lines = tonumber(cfg.context_lines) or 66
   local buf = api.nvim_get_current_buf()
@@ -195,37 +200,59 @@ function M.rank_names(line, names)
     ctx = {}
   end
 
-  local payload = vim.json.encode({
+  return vim.json.encode({
     line = line,
     context = ctx,
     names = names,
     context_lines = ctx_lines,
     n_words = tonumber(cfg.n_words) or 66,
+    max_name_chars = tonumber(cfg.max_name_chars) or 70,
   })
+end
 
-  -- The scorer lives in the SAME DIRECTORY as this module, so the path is just
-  -- one level up from this file.  (Deriving it this way rather than counting
-  -- `:h` steps to the repo root removes a whole class of off-by-one bug — an
-  -- earlier version counted wrong and silently resolved to a nonexistent path,
-  -- making every suggestion quietly return nil.)
-  local script = vim.fn.fnamemodify(
-    debug.getinfo(1, "S").source:sub(2), ":h"
-  ) .. "/bookmark_suggest.py"
+--- Parse the scorer's stdout into a results table.  nil on anything unexpected.
+---@param stdout string?
+---@return {name:string, score:number}[]?
+function M._parse_results(stdout)
+  if not stdout or stdout == "" then
+    return nil
+  end
+  local ok, decoded = pcall(vim.json.decode, stdout)
+  if not ok or type(decoded) ~= "table" or not decoded.results then
+    return nil
+  end
+  return decoded.results
+end
 
-  local res = vim.system({ py, script }, {
-    stdin = payload,
+--- Ask the python scorer to rank NAMES against LINE + context.
+---
+--- BLOCKING.  Kept for tests and for callers that genuinely need the answer
+--- inline; the interactive picker uses the non-blocking path in `pick_name`
+--- instead, because this costs ~240ms of frozen editor.
+---@param line string
+---@param names string[]
+---@return {name:string, score:number}[]?
+function M.rank_names(line, names)
+  local cfg = nb_cfg()
+  if cfg.enabled == false or #names == 0 then
+    return nil
+  end
+
+  local py = M.find_python()
+  if not py then
+    return nil
+  end
+
+  local res = vim.system({ py, M._script_path() }, {
+    stdin = M._rank_payload(line, names),
     text = true,
     timeout = 15000,
   }):wait()
 
-  if res.code ~= 0 or not res.stdout or res.stdout == "" then
+  if res.code ~= 0 then
     return nil
   end
-  local okj, decoded = pcall(vim.json.decode, res.stdout)
-  if not okj or type(decoded) ~= "table" or not decoded.results then
-    return nil
-  end
-  return decoded.results
+  return M._parse_results(res.stdout)
 end
 
 --- Show the name picker.  Neural suggestions are listed first (above the
@@ -233,60 +260,147 @@ end
 --- entry uses the typed text verbatim.
 ---@param default string
 ---@return string?
-function M.pick_name(default)
-  local line = default or ""
-  local names = M.candidate_names(line)
-  local ranked = M.rank_names(line, names)
-
-  local items = {}
+function M.pick_name(line, on_choose)
+  line = line or ""
+  local cfg = nb_cfg()
+  local max_results = math.max(1, tonumber(cfg.max_results) or 6)
+  local thr = tonumber(cfg.noise_threshold) or 0.35
   local seen = {}
-  if ranked then
-    local thr = tonumber(nb_cfg().noise_threshold) or 0.35
-    for _, r in ipairs(ranked) do
-      if r.score and r.score >= thr and r.name and not seen[r.name] then
-        seen[r.name] = true
-        items[#items + 1] = { text = r.name, score = r.score }
+  local line_entry = (line ~= "") and vim.trim(line) or nil
+  local name_chars = tonumber(cfg.max_name_chars) or 70
+
+  -- Shorten a candidate for DISPLAY only.  `bookmark_suggest.py` already
+  -- truncates the ranked names it returns, but the top-up names come straight
+  -- from the store and can be arbitrarily long — without this the list mixed
+  -- 70-char rows with 125-char ones, and the long ones still hid the score.
+  ---@param text string
+  ---@return string
+  local function shorten(text)
+    text = vim.trim(text or "")
+    if name_chars > 0 and #text > name_chars then
+      -- `vim.fn.strcharpart` counts CHARACTERS, not bytes: these names contain
+      -- multi-byte glyphs (™, emoji), and byte-slicing would corrupt them.
+      return vim.fn.strcharpart(text, 0, name_chars - 1) .. "…"
+    end
+    return text
+  end
+
+  ---@param ranked {name:string, score:number}[]?
+  local function build(ranked)
+    local items = {}
+    local add = function(text, sim)
+      local key = shorten(text)
+      if key == "" or seen[key] then
+        return
+      end
+      seen[key] = true
+      -- NOTE: the field is `sim`, NOT `score`.  snacks' matcher owns
+      -- `item.score` and overwrites it (1000 = DEFAULT_SCORE when the query is
+      -- empty), so a cosine value stored there is lost and renders as "1000.00".
+      items[#items + 1] = { text = key, sim = sim or 0 }
+    end
+
+    if ranked then
+      for _, r in ipairs(ranked) do
+        if #items >= max_results then
+          break
+        end
+        if r.score and r.score >= thr and r.name and r.name ~= "" then
+          add(r.name, r.score)
+        end
       end
     end
-  end
-  -- Always offer the raw line as a last resort.
-  if line ~= "" and not seen[line] then
-    items[#items + 1] = { text = line, score = 0 }
-  end
-  if #items == 0 then
-    return M.prompt(default)
+    if #items < max_results then
+      for _, bm in ipairs(Store.all()) do
+        if #items >= max_results then
+          break
+        end
+        add(bm.name, 0)
+      end
+    end
+    if #items < max_results and line_entry then
+      add(line_entry, 0)
+    end
+
+    table.sort(items, function(a, b)
+      if a.sim ~= b.sim then
+        return a.sim > b.sim
+      end
+      return a.text < b.text
+    end)
+    return items
   end
 
+  local items = build(nil)
+
   local Snacks = require("snacks")
-  local choice
-  local done = false
-  Snacks.picker.pick({
-    title = "Bookmark name",
+  local picker
+
+  local function finish(value)
+    if on_choose then
+      on_choose(value)
+    end
+  end
+
+  -- The picker is fully callback-driven, exactly like config/mru.lua's buffer
+  -- picker.  An earlier version wrapped this in `vim.wait(...)` and read
+  -- `picker:current()` afterwards; because `pick()` is non-blocking and the
+  -- list is emptied by `close()`, that returned nil every time — so the
+  -- bookmark was never written even though a name looked selected.
+  picker = Snacks.picker.pick({
+    title = "bookmark_ID",
+    prompt = "%#PickerPrompt# 󰃀 %#PickerPromptStartCap# %#PickerPromptLabel#bookmark_ID%#PickerPromptEndCap#█ : %*",
+    -- NO PREVIEW: these items are plain strings, not files.  snacks' default
+    -- file previewer raises "Item has no `file`" and wedges the picker.
+    layout = { preview = false },
     items = items,
     format = function(item)
-      local score = item.score and item.score > 0
-        and string.format(" %.2f", item.score) or ""
+      -- Score FIRST.  Appending it after the name pushed it off the right edge
+      -- as soon as a name was anywhere near the width of the picker, which is
+      -- why it appeared to be missing.
+      local sim = string.format("%.2f  ", item.sim or 0)
       return {
+        { sim, "SnacksPickerComment" },
         { item.text, "SnacksPickerLabel" },
-        { score, "SnacksPickerComment" },
       }
     end,
     confirm = function(p, item)
-      choice = item and item.text or nil
-      done = true
+      local value = item and item.text or nil
       p:close()
+      finish(value)
     end,
   })
-  -- The picker is async; wait for the user.  Ctrl-C / Esc leaves `choice` nil,
-  -- which the caller treats as "cancel".
-  vim.wait(60000, function()
-    return done
-  end, 50)
 
-  if choice == nil or choice == "" then
-    return nil
+  -- Rank in the BACKGROUND (~240ms of python), then refresh in place.
+  local names = M.candidate_names(line)
+  local want_rank = cfg.enabled ~= false and #names > 0
+  local py = want_rank and M.find_python() or nil
+
+  if py then
+    local payload = M._rank_payload(line, names)
+    vim.system({ py, M._script_path() }, {
+      stdin = payload,
+      text = true,
+      timeout = 15000,
+    }, function(res)
+      vim.schedule(function()
+        if not picker or picker.closed or not res or res.code ~= 0 then
+          return
+        end
+        local ranked = M._parse_results(res.stdout)
+        if not ranked then
+          return
+        end
+        seen = {}
+        pcall(function()
+          picker.opts.items = build(ranked)
+          picker:refresh()
+        end)
+      end)
+    end)
   end
-  return choice
+
+  return picker
 end
 
 --- Add a bookmark at the cursor line under NAME.

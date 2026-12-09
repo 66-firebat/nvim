@@ -49,6 +49,57 @@ local py_cache = nil
 --- runnable env, so the shell cannot be exec'd directly.  What we need is the
 --- `python3.withPackages` derivation, which IS directly executable.
 ---@return string? path
+--- Dependencies the scorer needs at runtime.
+---
+--- Kept in ONE place: it is used both to verify a cached interpreter and to
+--- describe what the build must provide.  `spacy`/`en_core_web_sm` are optional
+--- in principle (the scorer falls back to clause splitting), but if they are
+--- listed here a cached env lacking them is treated as STALE and rebuilt —
+--- otherwise a flake change would never be picked up.
+local REQUIRED_IMPORTS = { "numpy", "tokenizers", "safetensors", "spacy" }
+
+--- True when INTERPRETER can import everything in REQUIRED_IMPORTS.
+--- Cheap (~60ms, one subprocess) and only runs when a cached path is reused,
+--- i.e. once per session.
+---@param interpreter string
+---@return boolean
+function M._interpreter_ok(interpreter)
+  if not interpreter or vim.fn.executable(interpreter) ~= 1 then
+    return false
+  end
+  local code = "import " .. table.concat(REQUIRED_IMPORTS, ", ")
+  local out = vim.fn.system({ interpreter, "-c", code })
+  return vim.v.shell_error == 0 and out ~= nil
+end
+
+--- Is CACHED still what `nix build` resolves to right now?
+---
+--- Runs the same build Nix would, WITHOUT building (a satisfied store path
+--- makes this a pure evaluation, ~40ms).  If Nix is unavailable we fall back to
+--- the slower import check rather than pretending the path is fine.
+---@param cached string  full path to bin/python3
+---@return boolean
+function M._cached_path_is_current(cached)
+  local prefix = vim.fn.fnamemodify(cached, ":h:h")
+  local repo = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":h:h:h:h")
+  if vim.fn.executable("nix") ~= 1 or vim.fn.filereadable(repo .. "/flake.nix") == 0 then
+    -- No Nix to ask; the best we can do is import-check.
+    return M._interpreter_ok(cached)
+  end
+  local out = vim.fn.systemlist({
+    "nix", "build", "--no-link", "--print-out-paths", repo .. "#bookmarks-python",
+  })
+  if vim.v.shell_error ~= 0 then
+    return M._interpreter_ok(cached)
+  end
+  for _, line in ipairs(out or {}) do
+    if vim.trim(line) == prefix then
+      return true
+    end
+  end
+  return false
+end
+
 function M.find_python()
   if py_cache ~= nil then
     return py_cache ~= "" and py_cache or nil
@@ -65,8 +116,22 @@ function M.find_python()
   if ok_read and lines and lines[1] then
     local p = vim.trim(lines[1]) .. "/bin/python3"
     if vim.fn.executable(p) == 1 then
-      py_cache = p
-      return py_cache
+      -- The cached path must still be RIGHT, not merely executable.  The store
+      -- is a symlink farm, so adding a dependency to flake.nix yields a
+      -- DIFFERENT path while the old one stays valid and runnable — just
+      -- missing the new import.  That happened for real when spaCy was added:
+      -- the cache still pointed at the pre-spaCy env, `import spacy` failed,
+      -- and the suggester silently degraded to clause splitting.
+      --
+      -- Verification is done by asking NIX what the path should be, which is
+      -- both cheaper (~40ms flake evaluation) and stricter than importing:
+      -- a hand-edited or copied cache cannot fool it.
+      if M._cached_path_is_current(p) then
+        py_cache = p
+        return py_cache
+      end
+      -- Stale: drop the file so the build below writes a fresh path.
+      pcall(vim.fn.delete, cache_file)
     end
   end
 

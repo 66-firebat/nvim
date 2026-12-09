@@ -450,6 +450,22 @@ return {
   -- and its `mode() ~= "n"` guard misses transient normal-state during visual
   -- scrub.  Patched here (eagerly) so it's in place before any buffer attaches.
   config = function(_, opts)
+    -- snacks' terminal image-protocol detection queries the terminal and waits
+    -- up to 1500ms for the reply, then caches the answer for the life of the
+    -- process. When the reply is late it latches "unknown" PERMANENTLY, so
+    -- `Snacks.image.terminal.env()` comes back with `name = ""` and no
+    -- `placeholders`.
+    --
+    -- That silently downgrades the math hover to the FALLBACK renderer, which
+    -- blits the image once instead of registering a re-placeable placeholder.
+    -- The float window still follows the cursor, so the bounding box moves
+    -- while the rendered equation stays put.
+    --
+    -- Ghostty speaks the Kitty graphics protocol, so declare it up front
+    -- instead of racing the probe. `terminal.lua` checks a SNACKS_<NAME> env
+    -- override before attempting detection, so this short-circuits it.
+    vim.env.SNACKS_GHOSTTY = "1"
+
     require("snacks").setup(opts)
 
     -- Exposed state variable for the math image HOVER feature.  Default ON.

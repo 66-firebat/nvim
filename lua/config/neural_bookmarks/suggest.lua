@@ -473,7 +473,21 @@ function M.pick_name(line, on_choose)
       -- the buffer as-is.
       -- The preview pane reports its width including borders; leave a small
       -- margin so a line never wraps on its own.
-      local width = math.max(40, (ctx.preview.win and ctx.preview.win:win_get_width() or 80) - 3)
+      --
+      -- `ctx.win` is the RAW window handle for the preview buffer (this is what
+      -- snacks itself passes to `vim.api.nvim_win_get_width` in its own
+      -- previewer), whereas `ctx.preview.win` is a `Snacks.win` *object* whose
+      -- real handle lives in `.win` and which has NO `win_get_width` method.
+      -- Calling `ctx.preview.win:win_get_width()` raised
+      -- "attempt to call method 'win_get_width' (a nil value)".
+      --
+      -- On the very first `preview` invocation `ctx.win` can still be nil (the
+      -- window is created lazily), so fall back to a sane default width there.
+      local width = 80
+      if ctx.win and vim.api.nvim_win_is_valid(ctx.win) then
+        width = vim.api.nvim_win_get_width(ctx.win)
+      end
+      width = math.max(40, width - 3)
 
       local wrapped = {}
 

@@ -129,23 +129,29 @@ This was verified against the real `model2vec` package for
 `potion-base-8M`: **cosine 1.000000**. (The `[CLS]`/`[SEP]` filter is the
 non-obvious part — without it the result drifts to cosine 0.953.)
 
-The environment lives in `flake.nix` at the **root of the dotfiles repo**:
+The environment lives in **`flake.nix` at the root of THIS repo** (the nvim
+config), standalone — it depends on nothing outside nixpkgs:
 
 ```bash
-nix develop .#bookmarks      # interactive shell
-nix build .#devShells.$(uname -m).bookmarks   # the store path Neovim uses
+nix develop                        # interactive shell (== .#bookmarks)
+nix build .#bookmarks-python       # the directly-executable python env
 ```
+
+`flake.nix` is dev-shells-only: it builds no packages and no NixOS modules.
+It exists solely so this one feature has its Python, keeping the config
+self-contained rather than reaching into the enclosing dotfiles repo.
 
 Neovim resolves the interpreter in this order:
 
-1. `neural_bookmarks.python` in `lua/config/options.lua` (explicit path)
+1. `neural_bookmarks.python` in `neural_bookmarks/options.lua` (explicit path)
 2. `stdpath("cache")/bookmark_python.txt` — written after the first build
-3. `nix build --impure --expr …` — **slow, once per machine**. The resulting
-   store path is cached in (2), so subsequent sessions start instantly.
+3. `nix build <this-repo>#bookmarks-python` — **slow, once per machine**. The
+   resulting store path is cached in (2), so later sessions start instantly.
 
-`nix build` is used rather than `nix develop` because `mkShell` produces a
-*file*, not a runnable environment; the `python3.withPackages` derivation is
-directly executable.
+`nix build .#bookmarks-python` is used rather than `nix develop` because
+`mkShell` produces a *file*, not a runnable environment; the
+`python3.withPackages` derivation is directly executable. Both are declared in
+`flake.nix` from a single `python` definition so they cannot drift apart.
 
 > If the ML side is unavailable for any reason (no Nix, no model, timeout,
 > bad JSON), the picker silently falls back to the plain text prompt. Bookmarks
@@ -212,7 +218,7 @@ read at runtime. Edit them in the neural_bookmarks folder, not in
 | Embedding model (~30 MB) | HuggingFace cache, e.g. `~/.cache/huggingface/hub/models--minishlab--potion-base-8M/` |
 | Suggestion script | `git_repositories/nvim/scripts/bookmark_suggest.py` |
 | Module + options | `lua/config/neural_bookmarks/` |
-| Nix environment | `flake.nix` → `devShells.<system>.bookmarks` |
+| Nix environment | `flake.nix` (this repo) → `devShells.bookmarks` + `packages.bookmarks-python` |
 
 The model is downloaded **once** on first use and then read from the local
 HuggingFace cache; nothing is sent anywhere afterwards.

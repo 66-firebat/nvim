@@ -68,26 +68,24 @@ function M.find_python()
     end
   end
 
-  -- Build once.  The package expression mirrors the flake's `bookmarks`
-  -- devShell: numpy + tokenizers + safetensors + huggingface-hub.
-  local root = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":h:h:h")
-  local repo = vim.fn.fnamemodify(root, ":h:h") -- …/nixos-dotfiles
+  -- Build once, from THIS repo's own flake.
+  --
+  -- This file lives at <repo>/lua/config/neural_bookmarks/suggest.lua, so the
+  -- repo root is FOUR levels up.  It previously looked two levels further (at
+  -- the enclosing NixOS dotfiles repo) — that was wrong: the flake belongs to
+  -- the nvim config, which is the path this resolves to now.
+  local here = debug.getinfo(1, "S").source:sub(2)
+  local repo = vim.fn.fnamemodify(here, ":h:h:h:h") -- <repo>
   if vim.fn.filereadable(repo .. "/flake.nix") == 0 then
     py_cache = ""
     return nil
   end
 
-  local expr = table.concat({
-    'let f = builtins.getFlake "path:' .. repo .. '";',
-    '    s = "${builtins.currentSystem}";',
-    '    pkgs = f.inputs.nixpkgs.legacyPackages.${s};',
-    'in pkgs.python3.withPackages (ps: [',
-    '  ps.numpy ps.tokenizers ps.safetensors ps.huggingface-hub',
-    '])',
-  }, " ")
-
+  -- `.#bookmarks-python` is the DIRECTLY EXECUTABLE python env declared in
+  -- flake.nix.  The devShell cannot be used here: mkShell output is a file, not
+  -- an environment you can exec.
   local out = vim.fn.systemlist({
-    "nix", "build", "--impure", "--no-link", "--print-out-paths", "--expr", expr,
+    "nix", "build", "--no-link", "--print-out-paths", repo .. "#bookmarks-python",
   })
   if vim.v.shell_error ~= 0 or not out or not out[1] then
     py_cache = ""
@@ -176,8 +174,10 @@ function M.rank_names(line, names)
     n_words = tonumber(cfg.n_words) or 66,
   })
 
+  -- <repo>/lua/config/neural_bookmarks/suggest.lua -> four levels up gives
+  -- <repo>, so the script path is <repo>/scripts/bookmark_suggest.py.
   local script = vim.fn.fnamemodify(
-    debug.getinfo(1, "S").source:sub(2), ":h:h:h"
+    debug.getinfo(1, "S").source:sub(2), ":h:h:h:h"
   ) .. "/scripts/bookmark_suggest.py"
 
   local res = vim.system({ py, script }, {

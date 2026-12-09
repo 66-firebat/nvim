@@ -12,10 +12,12 @@
 --  DECSCUSR, so our shapes stick (see BUGS.md #1 for why 'guicursor' t: is
 --  ignored and why we must own the terminal-mode shape ourselves).
 --
---      normal   -> block, #ff4400   (accent orange)
---      visual   -> block, #1bfd9c   (green)
---      insert   -> bar,   #d3d3d3   (light grey)
---      terminal -> bar,   #d3d3d3   (same as insert — terminal mode is morally insert)
+--      normal   -> bar, #ff4400   (accent orange)
+--      visual   -> bar, #1bfd9c   (green)
+--      insert   -> bar, #d3d3d3   (light grey)
+--      terminal -> bar, #d3d3d3   (same as insert — terminal mode is morally insert)
+--
+--  ALL modes use a steady vertical BAR; only the colour differs per mode.
 --
 --  Blink is intentionally OFF: we use the STEADY DECSCUSR variants (2 = block,
 --  6 = bar) so the cursor does not blink regardless of what the terminal
@@ -73,10 +75,12 @@ M.SHAPE = {
 ---   color = hex string for OSC 12, or nil to reset to the terminal default
 ---   shape = key into M.SHAPE
 M.styles = {
-  -- Default / normal: accent orange, steady block (box).
-  normal = { color = "#ff4400", shape = "block" },
-  -- Visual / select: green, steady block (box).
-  visual = { color = "#1bfd9c", shape = "block" },
+  -- EVERY mode uses a steady vertical bar (DECSCUSR 6).  Colour still varies
+  -- per mode so you can still tell where you are; only the SHAPE is uniform.
+  -- Default / normal: accent orange, steady bar.
+  normal = { color = "#ff4400", shape = "bar" },
+  -- Visual / select: green, steady bar.
+  visual = { color = "#1bfd9c", shape = "bar" },
   -- Insert / replace / terminal: light grey, steady bar.
   insert = { color = "#d3d3d3", shape = "bar" },
 }

@@ -735,7 +735,7 @@ return {
       desc = "Resume",
     },
     {
-      "<leader>su",
+      "<M-u>",
       function()
         Snacks.picker.undo()
       end,

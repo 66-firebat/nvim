@@ -25,7 +25,7 @@ local function nb_cfg()
   return vim.g.neural_bookmarks or {
     enabled = true,
     context_lines = 66,
-    n_words = 66,
+    query_context_words = 3,
     noise_threshold = 0.35,
     max_results = 6,
     max_name_chars = 70,
@@ -185,6 +185,43 @@ end
 ---@param line string
 ---@param names string[]
 ---@return string payload
+--- The word under the cursor in LINE (0-based COL), or nil.
+---
+--- "Under" is deliberately generous: if the cursor sits on whitespace or
+--- punctuation, the NEAREST WORD TO THE LEFT wins.  That matches how you place
+--- a cursor in practice — you type `w` to hop between words, so you are often
+--- one past the word you care about.
+---@param line string
+---@param col integer 0-based byte column from nvim_win_get_cursor
+---@return string?
+function M.cursor_word(line, col)
+  if not line or line == "" then
+    return nil
+  end
+  col = math.max(0, math.min(col or 0, #line - 1))
+  -- Scan left from the cursor for the start of a word.
+  local i = col + 1 -- 1-based
+  local start = nil
+  while i >= 1 do
+    local ch = line:sub(i, i)
+    if ch:match("[%w_]") then
+      start = i
+    elseif start then
+      break
+    end
+    i = i - 1
+  end
+  if not start then
+    return nil
+  end
+  -- Extend right to the end of that word.
+  local stop = start
+  while stop <= #line and line:sub(stop, stop):match("[%w_]") do
+    stop = stop + 1
+  end
+  return line:sub(start, stop - 1)
+end
+
 function M._rank_payload(line, names)
   local cfg = nb_cfg()
   -- Context: `context_lines` total, split above/below the cursor.
@@ -200,13 +237,22 @@ function M._rank_payload(line, names)
     ctx = {}
   end
 
+  -- Cursor position within the line, and the word sitting there.  The scorer
+  -- uses this word (plus `query_context_words` either side) as the QUERY,
+  -- instead of the whole line.
+  local col = api.nvim_win_get_cursor(0)[2]
+  local cursor_word = M.cursor_word(line, col)
+
   return vim.json.encode({
     line = line,
     context = ctx,
     names = names,
     context_lines = ctx_lines,
-    n_words = tonumber(cfg.n_words) or 66,
     max_name_chars = tonumber(cfg.max_name_chars) or 70,
+    query_context_words = tonumber(cfg.query_context_words) or 3,
+    max_results = tonumber(cfg.max_results) or 6,
+    cursor_word = cursor_word,
+    col = col,
   })
 end
 
@@ -266,7 +312,6 @@ function M.pick_name(line, on_choose)
   local max_results = math.max(1, tonumber(cfg.max_results) or 6)
   local thr = tonumber(cfg.noise_threshold) or 0.35
   local seen = {}
-  local line_entry = (line ~= "") and vim.trim(line) or nil
   -- The UNTRUNCATED source line, carried on every item so the preview can show
   -- the real context rather than the shortened name.
   local raw_line = line
@@ -322,9 +367,10 @@ function M.pick_name(line, on_choose)
         add(bm.name, 0)
       end
     end
-    if #items < max_results and line_entry then
-      add(line_entry, 0)
-    end
+    -- NOTE: the raw source line is deliberately NOT offered any more.  It was
+    -- an escape hatch ("just use the whole line"), but a 1200-char paragraph
+    -- is never a useful name and the picker now accepts typed text, so it was
+    -- only ever a bad default.
 
     table.sort(items, function(a, b)
       if a.sim ~= b.sim then
@@ -431,7 +477,19 @@ function M.pick_name(line, on_choose)
       }
     end,
     confirm = function(p, item)
+      -- Prefer the selected row; fall back to WHATEVER WAS TYPED so an
+      -- arbitrary name always works.  Without this fallback, typing a custom
+      -- name and pressing Enter discarded it (no row matched -> item == nil ->
+      -- no bookmark saved).  Same pattern as snacks' command_history below.
       local value = item and item.text or nil
+      if not value or value == "" then
+        local ok, f = pcall(function()
+          return p.input and p.input.filter and p.input.filter.pattern
+        end)
+        if ok and f and f ~= "" then
+          value = f
+        end
+      end
       p:close()
       finish(value)
     end,

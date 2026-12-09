@@ -101,7 +101,7 @@ work exactly as before.
              │
              ▼
    ┌──────────────────────┐    candidates: existing bookmark names
-   │ bookmark_suggest.py  │◄── + first `n_words` words of the cursor line
+   │ bookmark_suggest.py  │◄── + noun phrases / clauses from the line
    └──────────────────────┘
              │  cosine similarity (static embeddings, CPU)
              ▼
@@ -191,7 +191,7 @@ read at runtime. Edit them in the neural_bookmarks folder, not in
 |---|---|---|
 | `enabled` | `true` | Master switch. `false` = plain text prompt, no Python at all. |
 | `context_lines` | `66` | Lines of buffer context (split above/below the cursor) fed to the model alongside the cursor line. |
-| `n_words` | `66` | How many leading words of the cursor line become an extra *candidate name*. |
+| `query_context_words` | `3` | Words either side of the cursor word that form the search query. `0` = word alone, `-1` = whole line. |
 | `noise_threshold` | `0.35` | Minimum cosine score for a suggestion to be shown. |
 | `max_results` | `6` | How many suggestions the picker offers. |
 | `max_name_chars` | `70` | Longest suggestion, in characters (truncated in the scorer with `…`). `0` = no limit. |
@@ -204,9 +204,13 @@ read at runtime. Edit them in the neural_bookmarks folder, not in
   testing, adding context moved an unrelated guess (`deduplication`) from noise
   to **0.645**. The cursor line is double-weighted in the query, so more context
   cannot drown it out.
-- **`n_words = 66`** — effectively "the whole line" for typical code. This is
-  what lets *buffer text* propose names rather than only reusing names you used
-  before. Lower it for shorter, punchier suggestions.
+- **`query_context_words = 3`** — the query is the WORD UNDER THE CURSOR
+  plus this many words either side, not the whole line. A 160-word
+  paragraph mentions twenty topics, so a whole-line query dilutes the
+  signal and every candidate scores mediocre. Naming is a local
+  decision: put the cursor on `dashboard` and name that. Three words
+  either side is enough to disambiguate a short word like `system`
+  without pulling in unrelated clauses.
 - **`noise_threshold = 0.35`** — measured clusters: related names score
   **0.50–0.75**, unrelated ones **0.04–0.20**. `0.35` sits in the empty gap
   between them, so genuine matches survive and noise is dropped.
@@ -251,7 +255,7 @@ Plain headless Neovim scripts — no framework, no dependencies. Each
 | `test_verify.lua` | The full `ok`/`moved`/`changed`/`missing` matrix (14 cases), including reindent-only and whole-file-rewrite. |
 | `test_store.lua` | Add → save → reload round-trip; fingerprint capture; path dropped when its last record is deleted. |
 | `test_glyphs.lua` | Glyph codepoints are exactly U+F012C / U+F0055 / U+F03EB / U+F0156 and mutually distinct; existence-cache lifecycle (loaded buffer suppresses staleness, wiped buffer does not). |
-| `test_suggest.lua` | `n_words` candidate generation, existing names entering the vocabulary, and every degradation path (disabled / no python / no candidates) returning `nil` instead of raising. |
+| `test_suggest.lua` | Cursor-word extraction, candidate generation, existing names entering the vocabulary, and every degradation path (disabled / no python / no candidates) returning `nil` instead of raising. |
 
 `harness.lua` holds the shared assertions and an `H.sandbox()` helper that
 redirects `stdpath("data")`/`stdpath("cache")` into a temp directory, so the

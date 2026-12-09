@@ -49,6 +49,11 @@
         ps.tokenizers
         ps.safetensors
         ps.huggingface-hub
+        # Noun-phrase extraction for better bookmark-name candidates.  Optional
+        # at runtime: bookmark_suggest.py falls back to clause splitting if the
+        # import or the model fails, so the feature degrades rather than breaks.
+        ps.spacy
+        ps.spacy-models.en_core_web_sm
       ]);
 
       mkBookmarksShell = pkgs: pkgs.mkShell {

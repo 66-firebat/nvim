@@ -31,12 +31,18 @@ M.defaults = {
   -- is double-weighted in the query, so more context cannot drown it out.
   context_lines = 66,
 
-  -- How many leading words of the cursor line become an extra CANDIDATE name.
+  -- How many words either side of the CURSOR WORD form the search query.
   --
-  -- WHY 66: effectively "the whole line" for typical code.  This is what lets
-  -- buffer TEXT propose names rather than only reusing names you used before.
-  -- Lower it for shorter, punchier suggestions.
-  n_words = 66,
+  -- WHY 3: the query used to be the whole line, which for a 160-word paragraph
+  -- dilutes the signal across every topic it mentions — everything scored
+  -- mediocre and the ranking was meaningless.  The query is now the word under
+  -- your cursor plus this many words either side, which is how a person
+  -- actually decides a name: put the cursor on "dashboard" and name that.
+  --
+  --   0  -> the cursor word alone (precise, but short words get ambiguous)
+  --   3  -> word + 3 either side (default; enough context to disambiguate)
+  --  -1  -> ignore the cursor, use the whole line (old behaviour)
+  query_context_words = 3,
 
   -- Minimum cosine score for a suggestion to be shown.
   --

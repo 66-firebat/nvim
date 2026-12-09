@@ -456,10 +456,10 @@ function M.gutter_segment(args)
   local mark = M.build_mark_map()[lnum]
   local markstr = mark and M.mark_icon(mark) or " "
 
-  -- Bookmark glyph (config/bookmarks.lua), port of `bookmarks-line-glyph`.
+  -- Bookmark glyph (config/neural_bookmarks), port of `bookmarks-line-glyph`.
   -- Replaces the `│` separator on a bookmarked line so the icon occupies the
   -- same cell the separator would, keeping the cell grid stable.
-  local bm_glyph, bm_hl = require("config.bookmarks").line_glyph(lnum)
+  local bm_glyph, bm_hl = require("config.neural_bookmarks").line_glyph(lnum)
   local sep_glyph = bm_glyph or mark and M.mark_icon(mark) or "│"
   local sep_hl = bm_hl and ("%#" .. bm_hl .. "#")
     or (mark and "%#StatusColumnMark#" or nil)

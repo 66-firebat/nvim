@@ -254,17 +254,17 @@ return {
           jump = { close = true },
         },
         files = { hidden = false },
-        -- Persistent named bookmarks (config/bookmarks.lua).  The finder lives
+        -- Persistent named bookmarks (config/neural_bookmarks).  The finder lives
         -- in that module so the store and its picker stay together.
         bookmarks = {
           finder = function(opts, ctx)
-            return require("config.bookmarks").finder(opts, ctx)
+            return require("config.neural_bookmarks").finder(opts, ctx)
           end,
           -- Two-column rows: saved name on the LEFT, file (+line) pinned to the
           -- RIGHT so the two line up regardless of length.  See M.format in
-          -- lua/config/bookmarks.lua.
+          -- lua/config/neural_bookmarks.
           format = function(item, picker)
-            return require("config.bookmarks").format(item, picker)
+            return require("config.neural_bookmarks").format(item, picker)
           end,
         },
         command_history = {

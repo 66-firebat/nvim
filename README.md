@@ -1,6 +1,4 @@
 # Todo
-- Redesign Oil bash relocation script to allow for ability to <leader>cd into a terminal buffer at the site of the current directory location 
-- Test out terminal cycling keys. It may be pragmatic to set up one-shot keys to cycle terminals 
 
 # Notes
 - Resetting Neovim
@@ -79,10 +77,171 @@ map('n', '<leader>cd', save_cwd_to_file, { desc = '[oil]: open directory' })
 ```
 
 - Spelling
-	- Disctionary is located @ ~/.local/share/nvim/site/spell/en.utf-8.add
+	- Dictionary is located @ ~/.local/share/nvim/site/spell/en.utf-8.add
 
 - Folding
 - Default folding behavior is defined in the nvim-treesitter plugin
 
 - oil-git.nvim
 	- In order to access the git branch feature, the feat/show-current-branch must be checked out https://github.com/malewicz1337/oil-git.nvim/issues/9#issuecomment-4506670468
+
+# Neural Bookmarks
+
+When you save a bookmark, Neovim asks for a **name**. Historically that was a
+bare text prompt. It is now a Snacks picker pre-populated with **ranked
+suggestions**: candidate names are scored by semantic similarity against the
+code under the cursor, best first. Typing filters the list; pressing Enter on a
+non-matching entry uses whatever you typed verbatim, so free-form names still
+work exactly as before.
+
+## How it works
+
+```
+  cursor line + N lines of context
+             │
+             ▼
+   ┌──────────────────────┐    candidates: existing bookmark names
+   │ bookmark_suggest.py  │◄── + first `n_words` words of the cursor line
+   └──────────────────────┘
+             │  cosine similarity (static embeddings, CPU)
+             ▼
+   ranked names ──► filtered by `noise_threshold` ──► Snacks picker
+```
+
+The model is **`minishlab/potion-base-8M`** — a *static* embedding model
+(Model2Vec). There is **no neural network at inference time**: a token is
+looked up in a table, the vectors are averaged, and the result is L2-normalised.
+That is why it runs comfortably on the CPU in ~90 ms.
+
+## Why the flake has to be built
+
+The script needs Python with `numpy`, `tokenizers` and `safetensors`. All three
+are packaged in nixpkgs, but **`model2vec` itself is not** — so
+`scripts/bookmark_suggest.py` re-implements the ~20-line forward pass directly:
+
+```python
+ids = [i for i in tok.encode(text).ids if i not in (101, 102)]  # drop [CLS]/[SEP]
+vec = emb[ids].mean(axis=0)
+vec / np.linalg.norm(vec)
+```
+
+This was verified against the real `model2vec` package for
+`potion-base-8M`: **cosine 1.000000**. (The `[CLS]`/`[SEP]` filter is the
+non-obvious part — without it the result drifts to cosine 0.953.)
+
+The environment lives in `flake.nix` at the **root of the dotfiles repo**:
+
+```bash
+nix develop .#bookmarks      # interactive shell
+nix build .#devShells.$(uname -m).bookmarks   # the store path Neovim uses
+```
+
+Neovim resolves the interpreter in this order:
+
+1. `neural_bookmarks.python` in `lua/config/options.lua` (explicit path)
+2. `stdpath("cache")/bookmark_python.txt` — written after the first build
+3. `nix build --impure --expr …` — **slow, once per machine**. The resulting
+   store path is cached in (2), so subsequent sessions start instantly.
+
+`nix build` is used rather than `nix develop` because `mkShell` produces a
+*file*, not a runnable environment; the `python3.withPackages` derivation is
+directly executable.
+
+> If the ML side is unavailable for any reason (no Nix, no model, timeout,
+> bad JSON), the picker silently falls back to the plain text prompt. Bookmarks
+> never depend on this feature working.
+
+## Module layout
+
+The feature lives entirely under `lua/config/neural_bookmarks/` — code, options
+and tests together:
+
+| File | Responsibility |
+|---|---|
+| `init.lua` | Public facade. Callers `require("config.neural_bookmarks")` and never need to know about the split. |
+| `store.lua` | The on-disk JSON + in-memory records. **The only module that touches the disk.** |
+| `verify.lua` | The `ok` / `moved` / `changed` / `missing` decision engine. Pure logic. |
+| `glyphs.lua` | Status glyph codepoints + the file-existence cache. |
+| `suggest.lua` | Neural name ranking (Python, best-effort). |
+| `mutate.lua` | `add` / `toggle` / `rename` / `delete` / `jump` / `list`. |
+| `picker.lua` | The Snacks picker over every bookmark. |
+| `options.lua` | The settings below. |
+| `tests/` | Headless test suite (see below). |
+
+## Configurable parameters
+
+All in `lua/config/neural_bookmarks/options.lua`. That file is **sourced
+explicitly** from `lua/config/options.lua`:
+
+```lua
+require("config.neural_bookmarks.options")
+```
+
+It pushes the values to `vim.g.neural_bookmarks`, which is what the Lua modules
+read at runtime. Edit them in the neural_bookmarks folder, not in
+`config/options.lua`.
+
+| Parameter | Default | What it does |
+|---|---|---|
+| `enabled` | `true` | Master switch. `false` = plain text prompt, no Python at all. |
+| `context_lines` | `66` | Lines of buffer context (split above/below the cursor) fed to the model alongside the cursor line. |
+| `n_words` | `66` | How many leading words of the cursor line become an extra *candidate name*. |
+| `noise_threshold` | `0.35` | Minimum cosine score for a suggestion to be shown. |
+| `python` | `""` | Explicit interpreter path. Empty = auto-detect (see above). |
+
+### Why these defaults
+
+- **`context_lines = 66`** — a single line is often too little signal (`}`, or
+  `return`). A screenful of surrounding code carries the actual intent. In
+  testing, adding context moved an unrelated guess (`deduplication`) from noise
+  to **0.645**. The cursor line is double-weighted in the query, so more context
+  cannot drown it out.
+- **`n_words = 66`** — effectively "the whole line" for typical code. This is
+  what lets *buffer text* propose names rather than only reusing names you used
+  before. Lower it for shorter, punchier suggestions.
+- **`noise_threshold = 0.35`** — measured clusters: related names score
+  **0.50–0.75**, unrelated ones **0.04–0.20**. `0.35` sits in the empty gap
+  between them, so genuine matches survive and noise is dropped.
+
+## Where the data lives
+
+| What | Path |
+|---|---|
+| Bookmark store (names + positions) | `stdpath("data")/bookmarks.json` |
+| Cached Python interpreter path | `stdpath("cache")/bookmark_python.txt` |
+| Embedding model (~30 MB) | HuggingFace cache, e.g. `~/.cache/huggingface/hub/models--minishlab--potion-base-8M/` |
+| Suggestion script | `git_repositories/nvim/scripts/bookmark_suggest.py` |
+| Module + options | `lua/config/neural_bookmarks/` |
+| Nix environment | `flake.nix` → `devShells.<system>.bookmarks` |
+
+The model is downloaded **once** on first use and then read from the local
+HuggingFace cache; nothing is sent anywhere afterwards.
+
+## Tests
+
+```bash
+cd lua/config/neural_bookmarks/tests
+./run.sh              # all tests
+./run.sh verify       # only files whose name matches "verify"
+```
+
+Plain headless Neovim scripts — no framework, no dependencies. Each
+`test_*.lua` exits non-zero on failure; `run.sh` aggregates them.
+
+| Test | Covers |
+|---|---|
+| `test_verify.lua` | The full `ok`/`moved`/`changed`/`missing` matrix (14 cases), including reindent-only and whole-file-rewrite. |
+| `test_store.lua` | Add → save → reload round-trip; fingerprint capture; path dropped when its last record is deleted. |
+| `test_glyphs.lua` | Glyph codepoints are exactly U+F012C / U+F0055 / U+F03EB / U+F0156 and mutually distinct; existence-cache lifecycle (loaded buffer suppresses staleness, wiped buffer does not). |
+| `test_suggest.lua` | `n_words` candidate generation, existing names entering the vocabulary, and every degradation path (disabled / no python / no candidates) returning `nil` instead of raising. |
+
+`harness.lua` holds the shared assertions and an `H.sandbox()` helper that
+redirects `stdpath("data")`/`stdpath("cache")` into a temp directory, so the
+suite never touches your real `bookmarks.json`.
+
+## Known limits
+
+The model ranks *candidates* — it cannot invent a name. For a line with no
+semantic content (`x = x + 1`, a lone `}`), no suggestion will clear the
+threshold, and you will simply see the raw line as the only entry to edit. That
+is the intended behaviour, not a failure.

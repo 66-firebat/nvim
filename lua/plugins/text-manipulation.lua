@@ -8,9 +8,10 @@ return {
       end
 
       -- 1. Visual mode mappings (Moving selected text)
-      -- This allows you to drag blocks of text around with Ctrl + HJKL
-      map("x", "<C-j>", "<Plug>(textmanip-move-down)")
-      map("x", "<C-k>", "<Plug>(textmanip-move-up)")
+      -- NOTE: <C-j>/<C-k> are deliberately NOT mapped here any more — they are
+      -- reserved for insert-mode line movement (see lua/config/keymaps.lua).
+      -- Textmanip's own move/duplicate actions remain available via its <Plug>
+      -- mappings if you ever want to bind them elsewhere.
       map("x", "<C-h>", "<Plug>(textmanip-move-left)")
       map("x", "<C-l>", "<Plug>(textmanip-move-right)")
 
@@ -18,10 +19,7 @@ return {
       -- Pressing <Space> while in Visual mode toggles "duplicate" mode
       map("x", "<Space>", "<Plug>(textmanip-toggle-mode)")
 
-      -- 3. Normal mode mappings (Duplicate lines)
-      -- This clones the current line up or down
-      map("n", "<C-j>", "<Plug>(textmanip-duplicate-down)")
-      map("n", "<C-k>", "<Plug>(textmanip-duplicate-up)")
+      -- 3. Normal mode duplicate mappings: REMOVED for <C-j>/<C-k> (see above).
     end,
   },
 }

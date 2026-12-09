@@ -26,6 +26,13 @@ require("config.lsp.julials")
 -- (The grouped MRU tab bar / config/tabs.lua toggle was removed along with the
 --  feature: `vim.g.tabs_enabled` no longer exists.)
 
+-- ── Neural bookmark suggestions (see README "Neural Bookmarks") ─────────────
+-- The settings for this feature live next to the feature itself, in
+-- lua/config/neural_bookmarks/options.lua — code, options and tests all in one
+-- directory.  Sourcing it pushes the values to `vim.g.neural_bookmarks`.
+-- Edit them THERE, not here.
+require("config.neural_bookmarks.options")
+
 -- vim.g.vimtex_compiler_method = "lualatex"
 -- sets scrollback memory to 9999 lines. Exceeding lines will cause earliest lines to be removed from buffer memory. Use :set scrollback=<value> to manually designate scrollback memory.
 vim.o.scrollback = 9999

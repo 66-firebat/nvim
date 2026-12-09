@@ -22,8 +22,10 @@ require("config.autocmds")
 require("config.terminal_autocmds").setup()
 -- Global persisted jump ring (C-o/C-i) + its VimEnter/VimLeavePre hooks.
 require("config.jumplist").setup()
--- Persistent named bookmarks + statuscolumn glyphs (port of emacs/bookmarks).
-require("config.bookmarks").setup()
+-- Persistent named bookmarks + statuscolumn glyphs + neural name suggestions
+-- (port of emacs/bookmarks, extended).  Code, options and tests all live under
+-- lua/config/neural_bookmarks/ — see the README section "Neural Bookmarks".
+require("config.neural_bookmarks").setup()
 -- Global MRU buffer list (single source of truth for tab + picker numbering).
 require("config.mru").setup()
 -- Per-mode terminal cursor colour/shape via OSC 12 + DECSCUSR (Ghostty).

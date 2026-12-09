@@ -144,6 +144,10 @@ map(ALT_MODES, "<M-z>", M.zoxide_travel, { desc = "Zoxide travel" })
 
 -- `s` -> fuzzy search the current buffer's lines (Emacs `s` / consult-line).
 map("n", "s", M.search_line_jump, { desc = "Search buffer lines" })
+-- Alt+s -> the same search, available in EVERY Alt mode (a picker needs a
+-- settled normal-mode context when launched from insert/terminal, so
+-- M.search_line_jump normalises the mode itself before opening).
+map(ALT_MODES, "<M-s>", M.search_line_jump, { desc = "Search buffer lines" })
 -- `S` -> ripgrep the project (Emacs `S` / consult-ripgrep).
 map("n", "S", M.search_ripgrep_jump, { desc = "Ripgrep project" })
 
@@ -280,30 +284,62 @@ end, { desc = "Recent" })
 -- vim.keymap.set("i", "<M-CR>", function() vim.cmd("Copilot panel") end, { desc = "Copilot panel" })
 
 -- Kill the current buffer (Alt-k) — every mode.
-map(ALT_MODES, "<M-k>", function()
+--
+-- FLOATING WINDOWS (Snacks pickers/explorer, oil, trouble) ARE SPECIAL.
+-- Do NOT hand those to Snacks.bufdelete: it is written for real file buffers
+-- and does the following, which is wrong inside a picker:
+--
+--   1. looks up the most-recently-used LISTED buffer, then
+--   2. `nvim_win_set_buf()`s it into every window that showed the deleted
+--      buffer, and finally
+--   3. `bdelete`s it.
+--
+-- The picker's own windows hold UNLISTED scratch buffers
+-- (`nvim_create_buf(false, true)` in snacks/win.lua).  Step 2 therefore swapped
+-- the picker's *list/preview* float to some random MRU file buffer, and when
+-- the float closed that buffer stayed behind — which is exactly the reported
+-- symptom: Alt+k closed the picker and left a stray horizontal split of an
+-- unrelated buffer.
+--
+-- So: if the focused window is a FLOAT, just close the float.  Side-effect free.
+local function kill_current_buffer()
+  local win = vim.api.nvim_get_current_win()
+  local cfg = vim.api.nvim_win_get_config(win)
+  local is_float = cfg.relative ~= nil and cfg.relative ~= ""
+
+  if is_float then
+    -- Picker / explorer / any floating UI: closing the window is the whole
+    -- operation.  Snacks tears its own picker down via WinClosed.
+    pcall(vim.api.nvim_win_close, win, true)
+    return
+  end
+
   local bufnr = vim.api.nvim_get_current_buf()
-  -- Snacks.bufdelete handles terminals + last-window cases cleanly.
+  -- Real (non-float) buffer: Snacks.bufdelete handles terminals and the
+  -- last-window case cleanly.
   local ok = pcall(function()
     require("snacks").bufdelete({ buf = bufnr })
   end)
   if not ok then
     pcall(vim.api.nvim_buf_delete, bufnr, { force = true })
   end
-end, { desc = "Kill current buffer" })
+end
 
--- BOOKMARKS (config/bookmarks.lua — port of emacs/bookmarks/bookmarks.el)
+map(ALT_MODES, "<M-k>", kill_current_buffer, { desc = "Kill current buffer" })
+
+-- BOOKMARKS (config/neural_bookmarks — port of emacs/bookmarks/bookmarks.el)
 -- `M-m` alone is bound to a no-op so the prefix is a valid, self-describing
 -- mapping (which-key can label it) and an abandoned prefix does nothing at all.
 map(ALT_MODES, "<M-m>", function() end, { desc = "Bookmarks (prefix)" })
 
 -- `M-m M-m` — browse every bookmark in the Snacks picker.
 map(ALT_MODES, "<M-m><M-m>", function()
-  require("config.bookmarks").picker()
+  require("config.neural_bookmarks").picker()
 end, { desc = "Bookmarks (picker)" })
 
 -- `M-m m` — toggle a bookmark on the cursor line (add or remove).
 map(ALT_MODES, "<M-m>m", function()
-  require("config.bookmarks").toggle()
+  require("config.neural_bookmarks").toggle()
 end, { desc = "Bookmark toggle (line)" })
 
 -- Switch to alternate buffer
@@ -377,7 +413,7 @@ vim.keymap.set("n", "<leader>gg", function() Snacks.lazygit() end, { desc = "Laz
 -- =============================================================================
 --  Emacs-style character / word movement (NORMAL MODE)
 -- =============================================================================
---  These four are set LAST in this file and guarded by a re-assert autocmd so
+--  These are set LAST in this file and guarded by a re-assert autocmd so
 --  that nothing — a plugin ftplugin, a buffer-local map, a later global map —
 --  can silently shadow them.  See `install_movement_guards` below.
 --
@@ -386,7 +422,6 @@ vim.keymap.set("n", "<leader>gg", function() Snacks.lazygit() end, { desc = "Laz
 --  (half page) and <C-y>/<C-e> (line), which remain untouched.
 vim.keymap.set("n", "<C-f>", "l", { noremap = true, silent = true, desc = "Forward one character" })
 vim.keymap.set("n", "<C-b>", "h", { noremap = true, silent = true, desc = "Backward one character" })
-vim.keymap.set("n", "<M-f>", "w", { noremap = true, silent = true, desc = "Forward one word" })
 vim.keymap.set("n", "<M-b>", "b", { noremap = true, silent = true, desc = "Backward one word" })
 
 --- Re-assert the movement maps so they can never be shadowed.
@@ -401,7 +436,6 @@ vim.keymap.set("n", "<M-b>", "b", { noremap = true, silent = true, desc = "Backw
 local MOVEMENT_MAPS = {
   { "<C-f>", "l", "Forward one character" },
   { "<C-b>", "h", "Backward one character" },
-  { "<M-f>", "w", "Forward one word" },
   { "<M-b>", "b", "Backward one word" },
 }
 
@@ -423,3 +457,128 @@ local function install_movement_guards()
 end
 
 install_movement_guards()
+
+-- =============================================================================
+--  Flash jump (Alt+f)
+-- =============================================================================
+--  FLASH MODES ONLY: normal, visual, select, operator-pending.
+--
+--  Flash is a jump-PROMPT UI — it reads a pattern, highlights candidate matches
+--  and waits for a label.  That is meaningless (and disruptive) while typing,
+--  and it cannot operate in a terminal, so it is deliberately NOT bound in
+--  insert / replace / cmdline / terminal.  An earlier attempt to fake it in
+--  insert mode with a word-move fallback was removed (the ESC prefix meant
+--  so in insert mode the ESC was consumed first and the mapping never behaved
+--  as intended.  Simpler and honest: no insert-mode binding.
+--
+map({ "n", "x", "s", "o" }, "<M-f>", function()
+  local ok, err = pcall(M.flash_jump_f)
+  if not ok then
+    vim.notify("flash: " .. tostring(err), vim.log.levels.WARN)
+  end
+end, { desc = "Flash jump" })
+
+-- =============================================================================
+--  Insert-mode navigation
+-- =============================================================================
+--  Complements the existing <C-h>/<C-l> (left/right) above, giving a full
+--  Ctrl+HJKL movement set while typing:
+--
+--      <C-h> left   <C-l> right      (already bound, see the insert section)
+--      <C-b> word back
+--      <C-w> word forward
+--      <C-k> one line up
+--      <C-j> one line down
+--
+--  WHAT THIS OVERRIDES (all deliberate, see notes on each):
+--    * <C-b> insert -> nothing native (free); normal-mode <C-b> is untouched.
+--    * <C-w> insert -> NATIVE "delete word before cursor" (|i_CTRL-W|).  That
+--      deletion is now gone; <BS>/<C-h> still delete, and <C-u> still deletes
+--      the line.  This is the trade the movement set requires.
+--    * <C-j>/<C-k> -> previously vim-textmanip's duplicate/move-line maps in
+--      normal and visual mode.  Those were REMOVED from
+--      lua/plugins/text-manipulation.lua so the keys are free everywhere; here
+--      they only move the CURSOR in insert mode, they never edit text.
+
+--- Move the insert-mode cursor to the start of the previous word.
+local function insert_word_back()
+  local line = vim.api.nvim_get_current_line()
+  local row, col = unpack(vim.api.nvim_win_get_cursor(0))
+  -- Step left over any whitespace, then left over the word itself.
+  local i = col
+  while i > 0 and line:sub(i, i):match("%s") do
+    i = i - 1
+  end
+  while i > 0 and not line:sub(i, i):match("%s") do
+    i = i - 1
+  end
+  vim.api.nvim_win_set_cursor(0, { row, i })
+end
+
+--- Move the insert-mode cursor to the start of the next word.
+local function insert_word_forward()
+  local line = vim.api.nvim_get_current_line()
+  local row, col = unpack(vim.api.nvim_win_get_cursor(0))
+  local col1 = col + 1
+  local target
+  if line:sub(col1, col1):match("%s") then
+    local nxt = line:find("%S", col1)
+    target = nxt and (nxt - 1) or col
+  else
+    local _, run_end = line:find("%S+", col1)
+    local nxt = run_end and line:find("%S", run_end + 1)
+    target = nxt and (nxt - 1) or col
+  end
+  -- Insert mode cannot place the cursor past the last character.
+  target = math.min(target, math.max(#line - 1, 0))
+  vim.api.nvim_win_set_cursor(0, { row, target })
+end
+
+--- Move the insert-mode cursor one line up/down, keeping the same column.
+---@param delta integer -1 for up, 1 for down
+local function insert_line_move(delta)
+  local row, col = unpack(vim.api.nvim_win_get_cursor(0))
+  local target = row + delta
+  local total = vim.api.nvim_buf_line_count(0)
+  if target < 1 or target > total then
+    return -- already at the first/last line: stay put
+  end
+  vim.api.nvim_win_set_cursor(0, { target, col })
+end
+
+vim.keymap.set("i", "<C-b>", insert_word_back, { desc = "Move word back (insert)" })
+vim.keymap.set("i", "<C-w>", insert_word_forward, { desc = "Move word forward (insert)" })
+vim.keymap.set("i", "<C-k>", function() insert_line_move(-1) end, { desc = "Move line up (insert)" })
+vim.keymap.set("i", "<C-j>", function() insert_line_move(1) end, { desc = "Move line down (insert)" })
+
+-- =============================================================================
+--  Terminal-mode mirror of the insert-mode Ctrl navigation
+-- =============================================================================
+--  The insert-mode binds above move the cursor INSIDE a buffer.  A terminal
+--  buffer has no text cursor of nvim's own — the cursor belongs to the shell —
+--  so "the same movement" means sending the escape sequence the shell already
+--  understands for that action.  Each mapping below issues the canonical
+--  readline/zsh sequence for its insert-mode counterpart:
+--
+--      <C-h> left        ESC [ D      (already bound, see above)
+--      <C-l> right       ESC [ C      (already bound, see above)
+--      <C-b> word back   ESC b        (Meta-B / "backward-word")
+--      <C-w> word fwd    ESC f        (Meta-F / "forward-word")
+--      <C-k> line up     ESC [ A      (Up arrow)
+--      <C-j> line down   ESC [ B      (Down arrow)
+--
+--  NOTE: <C-w> and <C-b> are genuinely load-bearing in a shell — <C-w> deletes
+--  the previous word and <C-b> moves/cancels depending on the program.  These
+--  deliberately REPLACE that behaviour for consistency with insert mode, which
+--  is the same trade already made on the buffer side.
+local function send_term(seq)
+  local chan = vim.bo.channel
+  if chan and chan ~= 0 then
+    pcall(vim.api.nvim_chan_send, chan, seq)
+  end
+end
+
+vim.keymap.set("t", "<C-b>", function() send_term("\27b") end, { desc = "Terminal word back" })
+vim.keymap.set("t", "<C-w>", function() send_term("\27f") end, { desc = "Terminal word forward" })
+vim.keymap.set("t", "<C-k>", function() send_term("\27[A") end, { desc = "Terminal line up" })
+vim.keymap.set("t", "<C-j>", function() send_term("\27[B") end, { desc = "Terminal line down" })

@@ -1,0 +1,64 @@
+-- =============================================================================
+--  neural_bookmarks/options.lua — settings for the neural bookmark feature
+-- =============================================================================
+--  SOURCED EXPLICITLY from lua/config/options.lua:
+--
+--      require("config.neural_bookmarks.options")
+--
+--  Keeping the settings here (rather than inline in config/options.lua) means
+--  the whole neural-bookmark feature — code, options and tests — lives in one
+--  directory, and you can read everything it can be tuned by in one file.
+--
+--  These values are pushed to `vim.g.neural_bookmarks`, which is what the Lua
+--  modules read at runtime (see neural_bookmarks/suggest.lua `nb_cfg()`).
+-- =============================================================================
+
+local M = {}
+
+--- Defaults.  Also duplicated (as a fallback) inside suggest.lua so the module
+--- still behaves sensibly if this file is never sourced.
+---@type table
+M.defaults = {
+  -- Master switch.  false = plain text prompt, no Python involved at all.
+  enabled = true,
+
+  -- Lines of buffer context (split above/below the cursor) fed to the model
+  -- alongside the cursor line.
+  --
+  -- WHY 66: a single line is often too little signal ("}" or "return"), while
+  -- a screenful of surrounding code carries the actual intent.  In testing,
+  -- adding context moved a correct guess from noise to 0.645.  The cursor line
+  -- is double-weighted in the query, so more context cannot drown it out.
+  context_lines = 66,
+
+  -- How many leading words of the cursor line become an extra CANDIDATE name.
+  --
+  -- WHY 66: effectively "the whole line" for typical code.  This is what lets
+  -- buffer TEXT propose names rather than only reusing names you used before.
+  -- Lower it for shorter, punchier suggestions.
+  n_words = 66,
+
+  -- Minimum cosine score for a suggestion to be shown.
+  --
+  -- WHY 0.35: measured clusters are 0.50-0.75 for genuinely related names and
+  -- 0.04-0.20 for unrelated ones.  0.35 sits in the empty gap between them.
+  noise_threshold = 0.35,
+
+  -- Pre-built Python environment.  Empty = auto-detect (see README "Neural
+  -- Bookmarks"): a cached store path, else `nix build` once.
+  python = "",
+}
+
+--- Apply the settings to `vim.g.neural_bookmarks`.
+---@param overrides? table  merged over M.defaults
+---@return table
+function M.apply(overrides)
+  local cfg = vim.tbl_deep_extend("force", M.defaults, overrides or {})
+  vim.g.neural_bookmarks = cfg
+  return cfg
+end
+
+-- Apply the defaults on require (config/options.lua calls this).
+M.apply()
+
+return M

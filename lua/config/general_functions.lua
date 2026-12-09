@@ -598,6 +598,19 @@ end
 --- The picker is opened via `vim.schedule` so the mapping returns first and its
 --- first redraw isn't swallowed (otherwise it only paints on the next keypress).
 function M.search_line_jump()
+  -- Bound in EVERY mode (keymaps.lua: `s` in normal, <M-s> in all Alt modes),
+  -- so normalise first.  `push_jump()` reads the cursor/jumplist SYNCHRONOUSLY,
+  -- and a Snacks picker needs a settled normal-mode context; launching from
+  -- insert/terminal without settling made the recorded jump origin unreliable.
+  local m = vim.fn.mode()
+  if m:find("i", 1, true) or m:find("R", 1, true) or m:find("t", 1, true) then
+    vim.cmd("stopinsert")
+    vim.schedule(function()
+      M.search_line_jump()
+    end)
+    return
+  end
+
   push_jump()
   vim.schedule(function()
     Snacks.picker.lines({
@@ -1164,6 +1177,40 @@ local function is_typing_mode()
   return m:find("i", 1, true) or m:find("t", 1, true) or m:find("R", 1, true)
 end
 
+--- True when the CMDLINE (or a / or ? search prompt) is active.
+--- `nvim_get_mode().mode` is "c" for `:` and also for `/` and `?`.
+local function is_cmdline_mode()
+  return vim.fn.getcmdtype() ~= ""
+end
+
+--- Insert TEXT into the active cmdline / search prompt.
+---
+--- `nvim_put` cannot be used here: it edits the BUFFER, so the text would land
+--- behind the prompt and the command line would look unchanged.  Typing the
+--- text into the prompt requires feeding keys, with `<C-R>` style escaping so
+--- control characters and literal `<` are not interpreted as mappings.
+---@param lines string[]
+---@param is_line boolean
+local function cmdline_paste(lines, is_line)
+  if not lines or #lines == 0 then
+    return
+  end
+  -- Insert the register LITERALLY via the built-in <C-R><C-R>{reg}.
+  --
+  -- Why not feed the text ourselves: a leading ":" would restart the command
+  -- and a "<" could be parsed as a key notation.  <C-R><C-R> is Vim's own
+  -- "insert register literally" — it preserves backslashes, `<`, quotes and
+  -- control characters exactly, and it joins a multi-line register with
+  -- newlines, which a cmdline flattens.  `is_line` therefore needs no special
+  -- handling here: both register types paste the same way into a prompt.
+  local reg = vim.v.register
+  if reg == nil or reg == "" then
+    reg = '"'
+  end
+  local keys = vim.api.nvim_replace_termcodes("<C-R><C-R>" .. reg, true, false, true)
+  pcall(vim.api.nvim_feedkeys, keys, "n", false)
+end
+
 --- True when yanky's <Plug> puts are available (normal/visual only).
 local function yanky_available()
   local m = vim.api.nvim_get_mode().mode
@@ -1186,6 +1233,13 @@ local function do_put(direction, force_line)
     is_line = true
   end
   local chantype = is_line and "l" or "c"
+
+  -- CMDLINE (`:`), search (`/`, `?`) and the like: the target is the PROMPT,
+  -- not the buffer, so this needs its own path (see cmdline_paste).
+  if is_cmdline_mode() then
+    cmdline_paste(data, is_line)
+    return
+  end
 
   -- While typing (insert/terminal/replace) always insert AT the cursor: that is
   -- what "paste" means mid-sentence, and "before/after" would be nonsense.

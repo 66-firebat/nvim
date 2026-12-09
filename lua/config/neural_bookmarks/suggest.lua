@@ -91,7 +91,36 @@ function M.find_python()
     py_cache = ""
     return nil
   end
-  local store = vim.trim(out[#out])
+
+  -- Pick the store path out of stdout EXPLICITLY.
+  --
+  -- `nix build` writes progress chatter to stdout too — observed in practice:
+  --   "waiting for another Nix process to finish fetching input 'git+file://…'"
+  -- A naive `out[#out]` happens to work when the path is printed last, but
+  -- silently returns nonsense if Nix ever emits anything afterwards, or if a
+  -- multi-output derivation prints several paths.
+  --
+  -- So scan BOTTOM-UP for the first line that is actually a store path AND
+  -- contains a usable bin/python3.  Bottom-up because the real output is
+  -- printed after any chatter.
+  local store
+  for i = #out, 1, -1 do
+    local line = vim.trim(out[i] or "")
+    if line:match("^/nix/store/.-python3") then
+      if vim.fn.executable(line .. "/bin/python3") == 1 then
+        store = line
+        break
+      end
+    end
+  end
+
+  if not store then
+    -- Built successfully but nothing usable came back: treat as unavailable
+    -- rather than caching a bad path forever.
+    py_cache = ""
+    return nil
+  end
+
   pcall(vim.fn.mkdir, vim.fn.stdpath("cache"), "p")
   pcall(vim.fn.writefile, { store }, cache_file)
   py_cache = store .. "/bin/python3"

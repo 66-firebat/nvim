@@ -38,11 +38,11 @@ end
 
 -- ── Neural name suggestions ─────────────────────────────────────────────────
 --  See the README section "Neural Bookmarks".  In short:
---  bookmark_suggest.py (sibling module) ranks CANDIDATE names by cosine similarity (static
---  Model2Vec embeddings, CPU only) between the candidate and the code under
---  the cursor + surrounding context.  The candidates are your existing
---  bookmark names plus a phrase built from the first `n_words` words of the
---  cursor line.
+--  bookmark_suggest.py (sibling module) ranks CANDIDATE names by cosine
+--  similarity (static Model2Vec embeddings, CPU only).  The QUERY is the word
+--  under the cursor plus `query_context_words` either side.  The candidates
+--  are your existing bookmark names plus the noun phrases / clauses that the
+--  scorer extracts from the cursor line.
 --
 --  Everything here is best-effort: any failure (no python, no model, bad JSON,
 --  timeout) falls back to the plain text prompt, so bookmarks never break

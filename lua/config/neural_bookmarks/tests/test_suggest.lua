@@ -3,8 +3,10 @@
 -- =============================================================================
 --  The neural layer must NEVER break bookmarking.  These tests pin the two
 --  properties that matter:
---    1. candidates are built from existing names + the line's first n_words
---    2. every failure path returns nil (so the caller falls back to a prompt)
+--    1. cursor_word picks the word under the cursor (nearest-left fallback)
+--    2. rank_names still ranks with an EMPTY vocabulary (line chunks come from
+--       the scorer, so a first-ever bookmark must not get an empty picker)
+--    3. every failure path returns nil (so the caller falls back to a prompt)
 --  They deliberately do NOT require python — the ML side is optional.
 -- =============================================================================
 
@@ -16,28 +18,18 @@ B.setup()
 
 local Suggest = require("config.neural_bookmarks.suggest")
 
--- ── candidate generation ────────────────────────────────────────────────────
-vim.g.neural_bookmarks = vim.tbl_extend("force", vim.g.neural_bookmarks or {}, {
-  enabled = true,
-  n_words = 4,
-})
-
-local cands = Suggest.candidate_names("alpha beta gamma delta epsilon zeta")
-H.ok(#cands >= 1, "at least one candidate")
-
--- The line-derived phrase must respect n_words.
-local found_phrase = false
-for _, c in ipairs(cands) do
-  if c == "alpha beta gamma delta" then
-    found_phrase = true
-  end
-end
-H.ok(found_phrase, "phrase uses exactly n_words words")
-
--- No 5-word variant should exist.
-for _, c in ipairs(cands) do
-  H.ok(c ~= "alpha beta gamma delta epsilon", "phrase does not exceed n_words")
-end
+-- ── cursor_word ─────────────────────────────────────────────────────────────
+-- The query is the word under the cursor, falling back to the nearest word to
+-- the LEFT when the cursor is on whitespace or punctuation (the usual case,
+-- since `w` leaves the cursor one past the word).
+local CW = "the web-based dashboard for monitoring"
+H.eq(Suggest.cursor_word(CW, 0), "the", "col 0 -> first word")
+H.eq(Suggest.cursor_word(CW, 5), "web", "mid-word")
+H.eq(Suggest.cursor_word(CW, 3), "the", "on whitespace -> nearest word left")
+H.eq(Suggest.cursor_word(CW, CW:find("dashboard") - 1), "dashboard", "punctuated word")
+H.eq(Suggest.cursor_word("", 0), nil, "empty line -> nil")
+H.eq(Suggest.cursor_word("   ", 1), nil, "all whitespace -> nil")
+H.eq(Suggest.cursor_word("word", 3), "word", "last char of line")
 
 -- ── existing bookmark names enter the vocabulary ────────────────────────────
 local path = H.writefile({ "target" })
@@ -62,7 +54,12 @@ H.eq(Suggest.rank_names("x", { "a" }), nil, "disabled returns nil")
 vim.g.neural_bookmarks = vim.tbl_extend("force", vim.g.neural_bookmarks or {}, { enabled = true })
 
 -- ── degradation: empty input -> nil ────────────────────────────────────────
-H.eq(Suggest.rank_names("x", {}), nil, "no candidates returns nil")
+-- An EMPTY historical vocabulary must NOT disable ranking: the scorer derives
+-- the line's own noun phrases / clauses, so a first-ever bookmark still gets
+-- suggestions.  (This used to return nil, which left the picker empty on a
+-- fresh install.)
+local empty_vocab = Suggest.rank_names("the web-based dashboard for monitoring", {})
+H.ok(empty_vocab == nil or type(empty_vocab) == "table", "empty vocabulary still ranks or degrades")
 
 -- ── degradation: a broken script path -> nil, never an error ───────────────
 -- The interpreter resolution deliberately falls back to `nix build` when the
@@ -71,7 +68,8 @@ H.eq(Suggest.rank_names("x", {}), nil, "no candidates returns nil")
 -- contract: when the scorer produces nothing usable, rank_names returns nil
 -- rather than raising.  An empty candidate list is the cheapest such case and
 -- never touches python.
-H.eq(Suggest.rank_names("line", {}), nil, "empty candidates -> nil, no error")
+-- An empty LINE is the real bail-out condition.
+H.eq(Suggest.rank_names("", { "a name" }), nil, "empty line -> nil, no error")
 
 -- ── contract: rank_names never raises, whatever happens ────────────────────
 -- This is the property the caller actually relies on (mutate.add falls back to

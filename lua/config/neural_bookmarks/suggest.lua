@@ -7,8 +7,8 @@
 --  the Nix setup, and the tunable parameters.
 --
 --  CANDIDATES come from two places:
---    1. names you have already used          (the useful prior)
---    2. the first `n_words` words of the line (lets buffer TEXT propose names)
+--    1. `candidate_names` here — names you have already used (the prior)
+--    2. bookmark_suggest.py  — noun phrases / clauses taken from the line
 --
 --  EVERYTHING IS BEST-EFFORT.  Any failure — no python, no model, timeout, bad
 --  JSON — falls back to the plain text prompt.  Bookmarks must never stop
@@ -143,25 +143,15 @@ function M.candidate_names(line)
     end
   end
 
-  -- 2. a name-shaped phrase from the LINE itself.  (The script also derives
-  --    this from `n_words`, but seeding it here keeps the picker populated
-  --    even when the model is unavailable.)
-  local n = tonumber(cfg.n_words) or 66
-  local words = {}
-  for w in line:gmatch("%S+") do
-    words[#words + 1] = w
-    if #words >= n then
-      break
-    end
-  end
-  if #words > 0 then
-    local phrase = table.concat(words, " ")
-    if not seen[phrase] then
-      seen[phrase] = true
-      out[#out + 1] = phrase
-    end
-  end
-
+  -- 2. NO line-derived phrase here.
+  --
+  --    The line's candidates (spaCy noun phrases / clause splits) are produced
+  --    entirely by bookmark_suggest.py, which is the thing that knows how to
+  --    chunk prose.  An earlier version also seeded a "first N words" phrase in
+  --    Lua; that was the PREFIX bug in miniature — it could only ever offer the
+  --    opening words of the line, and it survived a stale `n_words` config key
+  --    after the option was removed.  `candidate_names` is now purely the
+  --    historical vocabulary; the line's own chunks arrive with the ranking.
   return out
 end
 
@@ -280,7 +270,9 @@ end
 ---@return {name:string, score:number}[]?
 function M.rank_names(line, names)
   local cfg = nb_cfg()
-  if cfg.enabled == false or #names == 0 then
+  -- `#names == 0` is NOT a reason to bail: the scorer derives the line's own
+  -- candidates, so an empty historical vocabulary still yields suggestions.
+  if cfg.enabled == false or line == "" then
     return nil
   end
 
@@ -497,7 +489,11 @@ function M.pick_name(line, on_choose)
 
   -- Rank in the BACKGROUND (~240ms of python), then refresh in place.
   local names = M.candidate_names(line)
-  local want_rank = cfg.enabled ~= false and #names > 0
+  -- Rank even with NO historical names: the line's own noun phrases / clauses
+  -- are produced by the scorer, so an empty `names` list is normal on a fresh
+  -- install.  Requiring `#names > 0` here meant a first-ever bookmark got an
+  -- empty picker.
+  local want_rank = cfg.enabled ~= false
   local py = want_rank and M.find_python() or nil
 
   if py then

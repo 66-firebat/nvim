@@ -720,8 +720,25 @@ function M.pick_buffers()
   -- settling), which made the preview follow the wrong panel.  Deferring one
   -- tick lets the mode change complete before the picker is built.
   local m = vim.fn.mode()
-  if m:find("i", 1, true) or m:find("R", 1, true) or m:find("t", 1, true) then
+  if m:find("i", 1, true) or m:find("R", 1, true) then
     vim.cmd("stopinsert")
+    vim.schedule(function()
+      M.pick_buffers()
+    end)
+    return
+  end
+  -- Terminal-job mode: `stopinsert` is a NO-OP here (the terminal job owns the
+  -- keys, there is no insert mode to exit), so the old `:find("t")` + stopinsert
+  -- path never satisfied its exit condition and <M-i> silently did nothing on
+  -- the auto-spawned terminal.  Drop to terminal-NORMAL mode via <C-\><C-n>
+  -- instead — that genuinely changes the mode so the re-scheduled pick_buffers
+  -- sees "nt" and proceeds.
+  if m:find("t", 1, true) then
+    vim.api.nvim_feedkeys(
+      vim.api.nvim_replace_termcodes("<C-\\><C-n>", true, false, true),
+      "n",
+      false
+    )
     vim.schedule(function()
       M.pick_buffers()
     end)

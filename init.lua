@@ -39,18 +39,18 @@ require("config.cursor").setup()
 -- Statuscolumn (direct render, no statuscol.nvim caching layer).
 require("config.statuscolumn").setup()
 
--- Ghostty attaches via `nvim --server <sock>` with no file args.  Open a
--- terminal in the ATTACHING client (not the headless server) on startup, so a
--- fresh Ghostty window lands in a terminal instead of Snacks' dashboard or a
--- blank buffer.  The headless server is UI-less, so spawning the terminal there
--- (as the ghostty/nvim launcher used to) was never visible to the client.
--- The launcher signals this mode via GHOSTTY_NVIM_TERMINAL=1.
+-- Open a terminal on startup (instead of the default NVIM intro screen) whenever
+-- nvim starts with no file arguments and no named buffer.  This covers both the
+-- Ghostty launcher (which does `nvim --server <sock>`) and a plain `nvim`.
+--
+-- REMOVED: a previous version gated this on `GHOSTTY_NVIM_TERMINAL == "1"`,
+-- expecting the ghostty launcher to set it -- but the launcher never did, so the
+-- guard always returned early and the intro screen showed despite a terminal
+-- being spawned on the headless server (which is never visible to the client).
+-- Spawning here in the attaching client is what makes it visible.
 vim.api.nvim_create_autocmd("UIEnter", {
   once = true,
   callback = function()
-    if vim.env.GHOSTTY_NVIM_TERMINAL ~= "1" then
-      return
-    end
     if vim.fn.argc() ~= 0 then
       return
     end

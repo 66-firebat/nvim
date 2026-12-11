@@ -593,7 +593,9 @@ function M.setup_title(group)
     if not ok or not label then
       return "nvim"
     end
-    return label
+    -- Title-only: pad the "prog:cwd" colon with spaces ("prog : cwd").  Done
+    -- here, not in terminal_name, so the <M-i> picker label stays unchanged.
+    return (label:gsub(":", " : "))
   end
 
   -- Expose it for the %{} expression (a plain Lua call, no closure capture).

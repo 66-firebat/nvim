@@ -39,6 +39,28 @@ require("config.cursor").setup()
 -- Statuscolumn (direct render, no statuscol.nvim caching layer).
 require("config.statuscolumn").setup()
 
+-- Ghostty attaches via `nvim --server <sock>` with no file args.  Open a
+-- terminal in the ATTACHING client (not the headless server) on startup, so a
+-- fresh Ghostty window lands in a terminal instead of Snacks' dashboard or a
+-- blank buffer.  The headless server is UI-less, so spawning the terminal there
+-- (as the ghostty/nvim launcher used to) was never visible to the client.
+-- The launcher signals this mode via GHOSTTY_NVIM_TERMINAL=1.
+vim.api.nvim_create_autocmd("UIEnter", {
+  once = true,
+  callback = function()
+    if vim.env.GHOSTTY_NVIM_TERMINAL ~= "1" then
+      return
+    end
+    if vim.fn.argc() ~= 0 then
+      return
+    end
+    if vim.bo.buftype == "terminal" or vim.api.nvim_buf_get_name(0) ~= "" then
+      return
+    end
+    pcall(require("config.general_functions").spawn_terminal)
+  end,
+})
+
 -- designates the pynvim provider to be used based on a shell variable IF a shell variable exists. This allows nvim to reference a different python executable when in a nix shell that defines the python3_host_prog environment variable
 if vim.env.python3_host_prog then
     vim.g.python3_host_prog = vim.env.python3_host_prog

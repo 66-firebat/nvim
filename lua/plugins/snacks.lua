@@ -87,7 +87,7 @@ return {
         end)
       end,
     },
-    dashboard = { enabled = true},
+    dashboard = { enabled = false },
     explorer = { enabled = true },
     indent = { enabled = false },
     input = { enabled = true },

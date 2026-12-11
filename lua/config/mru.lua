@@ -71,12 +71,20 @@ function M.is_member(bufnr)
 
   -- Oil directory buffers are deliberately `buflisted = false`.
   local is_oil = vim.bo[bufnr].filetype == "oil"
-  if not (is_oil or is_term) and not vim.bo[bufnr].buflisted then
+
+  -- Files opened via the shared headless server (`nvim --remote` / `:drop`)
+  -- arrive as UNLISTED + UNLOADED until they are edited, so `buflisted` alone
+  -- must NOT gate membership — otherwise the <M-i> picker reports "No results"
+  -- because every such buffer fails the `listed` check and the MRU list is
+  -- empty.  A buffer with a real file path is a member regardless of `listed`.
+  local name = vim.api.nvim_buf_get_name(bufnr)
+  local has_real_path = name ~= "" and not vim.startswith(name, "term://")
+
+  if not (is_oil or is_term or has_real_path) and not vim.bo[bufnr].buflisted then
     return false
   end
 
   -- Skip unnamed and scratch-style buffers (mirrors Emacs' exclusion list).
-  local name = vim.api.nvim_buf_get_name(bufnr)
   if name == "" then
     return false
   end
@@ -713,39 +721,13 @@ end
 --- mru's synchronous table removal -> picker:refresh() re-renders with correct
 --- ranks (zero flicker — design Q21/Q22).
 function M.pick_buffers()
-  -- Bound in EVERY mode (see ALT_MODES in keymaps.lua), so normalise first: the
-  -- picker captures `preview_origin_win` and resolves `main = { current = true }`
-  -- against the launching window, and in insert/terminal-job mode those reads are
-  -- unreliable (the float takes focus while the mode transition is still
-  -- settling), which made the preview follow the wrong panel.  Deferring one
-  -- tick lets the mode change complete before the picker is built.
-  local m = vim.fn.mode()
-  if m:find("i", 1, true) or m:find("R", 1, true) then
-    vim.cmd("stopinsert")
-    vim.schedule(function()
-      M.pick_buffers()
-    end)
-    return
-  end
-  -- Terminal-job mode: `stopinsert` is a NO-OP here (the terminal job owns the
-  -- keys, there is no insert mode to exit), so the old `:find("t")` + stopinsert
-  -- path never satisfied its exit condition and <M-i> silently did nothing on
-  -- the auto-spawned terminal.  Drop to terminal-NORMAL mode via <C-\><C-n>
-  -- instead — that genuinely changes the mode so the re-scheduled pick_buffers
-  -- sees "nt" and proceeds.
-  if m:find("t", 1, true) then
-    vim.api.nvim_feedkeys(
-      vim.api.nvim_replace_termcodes("<C-\\><C-n>", true, false, true),
-      "n",
-      false
-    )
-    vim.schedule(function()
-      M.pick_buffers()
-    end)
-    return
-  end
-
-  local current = vim.api.nvim_get_current_buf()
+  -- Rebuild membership on open.  Buffers added via the shared headless server
+  -- (`nvim --remote` / `:drop`) arrive UNLISTED + UNLOADED, so they never fired
+  -- a BufEnter/BufAdd to enter `order`; `order` was seeded once at startup when
+  -- the headless server had no buffers, leaving it stale and the picker empty
+  -- ("No results").  refresh() re-enumerates nvim_list_bufs() so those buffers
+  -- join now.  Cheap: one buffer-list scan, only on picker open.
+  M.refresh()
 
   -- Remember WHICH window opened the picker, so `confirm` swaps the buffer in
   -- that panel rather than wherever focus happens to be.

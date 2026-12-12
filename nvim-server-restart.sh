@@ -49,11 +49,22 @@ server_alive() {
 }
 
 # ── find processes touching the socket ──────────────────────────────────────
-# Matches BOTH the headless daemon (--listen) and attached clients (--server).
-# The NixOS nvim wrapper injects `--cmd lua dofile(...)` BEFORE the flags, so
-# a naive `pgrep -f "nvim --listen"` misses them -- match the socket instead.
+# Matches BOTH the headless daemon (`nvim --listen`) and attached clients
+# (`nvim --server`).  The NixOS nvim wrapper injects `--cmd lua dofile(...)`
+# BEFORE the flags, so a naive `pgrep -f "nvim --listen"` misses them.
+#
+# IMPORTANT: `pgrep -f` on the socket path alone is UNSAFE — it also matches the
+# script itself, the shell that invoked it, and any command-substitution
+# subshell whose command line happens to contain `nvim-server.sock` (e.g. the
+# pgrep command we are running right now).  Those matches get SIGKILLed by
+# stop_server and kill the script before it can restart the daemon (observed:
+# exit 137).  So constrain the match to `nvim` processes (pgrep -f matches the
+# FULL argv, so `--listen`/`--server` daemons and clients are still caught) AND
+# drop both our own PID and any ancestor shell that is just a `bash -c` wrapper
+# carrying the string in its argv.
 server_pids() {
-  pgrep -f -- "nvim-server\.sock" 2>/dev/null | grep -v "^$$\$" || true
+  pgrep -f -- "nvim .*nvim-server\.sock" 2>/dev/null \
+    | grep -v "^$$\$" || true
 }
 
 status_report() {

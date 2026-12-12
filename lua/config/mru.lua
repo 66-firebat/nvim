@@ -73,12 +73,27 @@ function M.is_member(bufnr)
   local is_oil = vim.bo[bufnr].filetype == "oil"
 
   -- Files opened via the shared headless server (`nvim --remote` / `:drop`)
-  -- arrive as UNLISTED + UNLOADED until they are edited, so `buflisted` alone
-  -- must NOT gate membership — otherwise the <M-i> picker reports "No results"
-  -- because every such buffer fails the `listed` check and the MRU list is
-  -- empty.  A buffer with a real file path is a member regardless of `listed`.
+  -- arrive UNLISTED until they are edited, so `buflisted` alone must NOT gate
+  -- membership — otherwise the <M-i> picker reports "No results" because every
+  -- such buffer fails the `listed` check and the MRU list is empty.  A buffer
+  -- with a real file path is a member regardless of `listed`.
+  --
+  -- BUT: Neovim's shada `!` flag re-registers every file that carries a global
+  -- mark as an UNLOADED (and unlisted) ghost buffer on startup, without the
+  -- user ever opening it.  Those must NOT become MRU members: they are only
+  -- names in the buffer list (loaded == false) and otherwise leak stale files
+  -- into the <M-i> picker.  Real `--remote`/`:drop` files are LOADED the moment
+  -- they are shown, so rejecting unloaded buffers filters the shada ghosts while
+  -- leaving remote/drop files intact.  Marks themselves are unaffected (they
+  -- live in the shada mark table, not the buffer list).
   local name = vim.api.nvim_buf_get_name(bufnr)
   local has_real_path = name ~= "" and not vim.startswith(name, "term://")
+
+  -- Exclude unloaded ghost buffers (shada mark restoration).  Terminals are
+  -- exempt: a freshly spawned terminal's buffer may still be loading its job.
+  if not is_term and has_real_path and not vim.api.nvim_buf_is_loaded(bufnr) then
+    return false
+  end
 
   if not (is_oil or is_term or has_real_path) and not vim.bo[bufnr].buflisted then
     return false

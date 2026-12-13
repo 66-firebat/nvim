@@ -517,7 +517,28 @@ return {
     {
       "<M-x>",
       function()
-        Snacks.picker.command_history()
+        -- Emulates config/neural_bookmarks/suggest.lua's confirm: prefer what
+        -- was TYPED in the filter (an explicit command), and only fall back to
+        -- the currently-selected history item when the field is empty.
+        Snacks.picker.command_history({
+          confirm = function(p, item)
+            -- Priority 1: the explicit text typed into the picker filter.
+            local typed = ""
+            pcall(function()
+              typed = (p.input and p.input.filter and p.input.filter.pattern) or ""
+            end)
+            -- Priority 2: the selected history item's command.
+            local cmd = (typed ~= "" and typed) or (item and item.cmd) or ""
+            p:close()
+            if cmd ~= "" then
+              -- Execute it directly (unlike snacks' default `cmd` action, which
+              -- merely stages it in the cmdline for review).
+              vim.schedule(function()
+                vim.cmd(cmd)
+              end)
+            end
+          end,
+        })
       end,
       mode = { "n", "i", "v", "x", "s", "o", "c", "t" },
       desc = "Command History",

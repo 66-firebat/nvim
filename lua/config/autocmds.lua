@@ -131,17 +131,63 @@ vim.api.nvim_create_autocmd("LspAttach", {
     map("K", vim.lsp.buf.hover, "Hover Documentation")
     map("gs", vim.lsp.buf.signature_help, "Signature Documentation")
     map("gD", vim.lsp.buf.declaration, "Goto Declaration")
+    -- `gd` is NOT bound by Neovim by default (vim's `gd` is a plain text scan),
+    -- so bind it to the LSP definition. `<C-t>` jumps back.
+    map("gd", vim.lsp.buf.definition, "Goto Definition")
+
+    -- Range code action. `vim.lsp.buf.range_code_action` was deprecated in
+    -- Neovim 0.11 (still present as a shim), so use code_action with an
+    -- explicit range instead.
+    --
+    -- Range rules (verified behaviour, not assumed):
+    --   * VISUAL mode  -> use the live selection ('< /'> are correct here)
+    --   * NORMAL mode  -> use the cursor line ONLY.  Do not trust '< /'>, they
+    --     persist from any earlier selection and would silently apply to a
+    --     stale range (measured: they survive cursor movement).
+    local function range_code_action()
+        local buf = event.buf
+        local srow, erow
+        if vim.fn.mode():match("[vV\22]") then
+            -- Visual: marks are valid while still in visual mode.
+            srow = vim.fn.line("v") - 1
+            erow = vim.fn.line(".") - 1
+            if srow > erow then srow, erow = erow, srow end
+        else
+            -- Normal: current line only.
+            srow, erow = vim.fn.line(".") - 1, vim.fn.line(".") - 1
+        end
+        local line_text = vim.api.nvim_buf_get_lines(buf, erow, erow + 1, false)[1] or ""
+        vim.lsp.buf.code_action({
+            context = { diagnostics = vim.diagnostic.get(buf) },
+            range = {
+                start = { line = srow, character = 0 },
+                -- `end` is a Lua keyword, hence the bracket syntax.
+                ["end"] = { line = erow, character = #line_text },
+            },
+        })
+    end
+    vim.keymap.set({ "n", "x" }, "<leader>lA", range_code_action,
+        { buffer = event.buf, desc = "LSP: Range Code Actions" })
 
     map("<leader>v", "<cmd>vsplit | lua vim.lsp.buf.definition()<cr>", "Goto Definition in Vertical Split")
 
     local wk = require("which-key")
     wk.add({
       { "<leader>la", vim.lsp.buf.code_action,                           desc = "Code Action" },
-      { "<leader>lA", vim.lsp.buf.range_code_action,                     desc = "Range Code Actions" },
+      { "<leader>lA", vim.lsp.buf.code_action,                           desc = "Range Code Actions" },
       { "<leader>ls", vim.lsp.buf.signature_help,                        desc = "Display Signature Information" },
       { "<leader>lr", vim.lsp.buf.rename,                                desc = "Rename all references" },
       { "<leader>lf", vim.lsp.buf.format,                                desc = "Format" },
       { "<leader>lc", require("config.utils").copyFilePathAndLineNumber, desc = "Copy File Path and Line Number" },
+      {
+        "<leader>lh",
+        function()
+          -- Toggle inlay hints for this buffer (e.g. ts_ls enables them).
+          local enabled = vim.lsp.inlay_hint.is_enabled({ bufnr = event.buf })
+          vim.lsp.inlay_hint.enable(not enabled, { bufnr = event.buf })
+        end,
+        desc = "Toggle Inlay Hints",
+      },
       { "<leader>Wa", vim.lsp.buf.add_workspace_folder,                  desc = "Workspace Add Folder" },
       { "<leader>Wr", vim.lsp.buf.remove_workspace_folder,               desc = "Workspace Remove Folder" },
       {

@@ -1,19 +1,36 @@
--- Julia LSP via JETLS.
+-- Julia LSP via LanguageServer.jl.
 --
--- This replaces the previous lua/config/lsp/julials.lua, which started the
--- server with the legacy `vim.lsp.start()` API and a hardcoded
--- /home/wytchblade/.julia/bin/jetls binary path that did not exist on this
--- machine.  It is now a regular native config resolved against $PATH, so
--- `:JuliaToggle` in options.lua can start/stop it through Client:stop() and
--- vim.lsp.enable().
+-- History: this was originally a legacy vim.lsp.start() autocmd with a
+-- hardcoded /home/wytchblade/.julia/bin/jetls path that did not exist on this
+-- machine.  jetls itself is NOT packaged in nixpkgs, so we use the classic
+-- LanguageServer.jl instead, which is installed with:
 --
--- `jetls` must be on $PATH (e.g. via ~/.juliaup/bin).  If you use the classic
--- LanguageServer.jl instead, swap `cmd` for the julia -e invocation.
+--     julia --project=@nvim-lspconfig -e 'using Pkg; Pkg.add("LanguageServer")'
+--
+-- (julia-bin is provided by modules/packages.nix; JULIA_DEPOT_PATH defaults to
+-- ~/.julia, which is where that project environment lives.)
 return {
-  cmd = { "jetls", "--threads=auto", "--" },
+  cmd = {
+    "julia",
+    "--project=@nvim-lspconfig",
+    "--startup-file=no",
+    "--history-file=no",
+    "-e",
+    [[
+      using LanguageServer, Pkg, SymbolServer;
+      depot_path = get(ENV, "JULIA_DEPOT_PATH", "");
+      project_path = Base.current_project(pwd());
+      server = LanguageServer.LanguageServerInstance(stdin, stdout, project_path, depot_path);
+      server.runlinter = true;
+      run(server);
+    ]],
+  },
   filetypes = { "julia" },
   root_markers = { "Project.toml", "Manifest.toml", ".git" },
   settings = {
-    -- Add JET.jl specific settings here if needed.
+    julia = {
+      lint = { missingrefs = true, call = true, iter = true, lazy = true },
+      format = { indent = 2 },
+    },
   },
 }

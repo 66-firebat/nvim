@@ -66,10 +66,9 @@ if vim.env.python3_host_prog then
     vim.g.python3_host_prog = vim.env.python3_host_prog
 end
 
--- require("core.mason-path")
--- require("core.lsp")
--- require("config.mason-verify")
--- require("config.health-check")
+-- LSP is set up by require("config.native-lsp") inside config/options.lua.
+-- There is no mason and no nvim-lspconfig here: server binaries come from
+-- nixos-dotfiles/modules/packages.nix. Use :NativeLsp / :checkhealth vim.lsp.
 --[[ -- Define a function to open Oil in the current working directory
 local function open_oil_on_startup()
     -- Check if Neovim started without any file arguments

@@ -116,13 +116,9 @@ return {
 
         require('dap-go').setup({
             delve = {
-                -- Use Mason's delve installation with fallback to system delve
+                -- delve comes from nixos-dotfiles/modules/packages.nix (gopls/go
+                -- toolchain), not Mason.  Resolve it from $PATH.
                 path = function()
-                    local mason_delve = vim.fn.stdpath("data") .. "/mason/bin/dlv"
-                    if vim.fn.executable(mason_delve) == 1 then
-                        return mason_delve
-                    end
-                    -- Fallback to system delve
                     return vim.fn.exepath("dlv") ~= "" and vim.fn.exepath("dlv") or "dlv"
                 end,
 

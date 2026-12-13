@@ -220,28 +220,35 @@ return {
         },
       })
 
-      -- Helper: run a mini.surround action against the selection's surroundings.
-      -- `MiniSurround.delete()`/`replace()` find the surrounding that *covers* the
-      -- cursor, so we drop the visual marks, park the cursor at the start of the
-      -- (now-deleted) selection, and let mini.surround find the enclosing pair.
-      local function with_selection_surround(action)
-        -- Capture the selection's start before leaving visual mode.
-        local start = vim.fn.getpos("'<") -- [bufnum, lnum, col, off]
-        vim.cmd("normal! \27") -- leave visual mode
-        vim.api.nvim_win_set_cursor(0, { start[2], start[3] - 1 })
-        action()
-      end
-
-      -- Visual-mode `s` is now a prefix: `s a` add, `s d` delete, `s c` change.
-      vim.keymap.set("x", "s", "", { desc = "Surround prefix (a/d/c)" })
+      -- Visual-mode `s` sequences: `s a X` add, `s d X` delete, `s c X Y` change.
+      --
+      -- NOTE: `s` is a real prefix mapping (not empty). The `sa`/`sd`/`sc` maps
+      -- are given `nowait` so the `d`/`c` keys don't fall through to native
+      -- visual-mode operators while the prefix is being resolved.
+      --
+      -- Delete/replace are chosen relative to the FIRST selection mark, so we
+      -- must restore it before asking mini.surround to find the enclosing pair.
+      -- The cleanest way: reselect the original range and let mini.surround's
+      -- Visual-aware `add` pick up its marks, but for delete/replace we simply
+      -- restore the `<` mark and jump back so `cover` finds the right pair.
       vim.keymap.set("x", "sa", [[:<C-u>lua MiniSurround.add("visual")<CR>]],
-        { silent = true, desc = "Add surrounding (visual)" })
+        { silent = true, nowait = true, desc = "Add surrounding (visual)" })
+
       vim.keymap.set("x", "sd", function()
-        with_selection_surround(function() MiniSurround.delete() end)
-      end, { desc = "Delete surrounding (visual)" })
+        -- Restore cursor to the start of the selection (the `<` mark) so
+        -- `MiniSurround.delete()` finds the pair enclosing that point.
+        local start = vim.fn.getpos("'<")
+        vim.cmd("normal! \27") -- leave visual mode (without moving anything)
+        vim.api.nvim_win_set_cursor(0, { start[2], math.max(start[3] - 1, 0) })
+        MiniSurround.delete()
+      end, { nowait = true, desc = "Delete surrounding (visual)" })
+
       vim.keymap.set("x", "sc", function()
-        with_selection_surround(function() MiniSurround.replace() end)
-      end, { desc = "Replace surrounding (visual)" })
+        local start = vim.fn.getpos("'<")
+        vim.cmd("normal! \27")
+        vim.api.nvim_win_set_cursor(0, { start[2], math.max(start[3] - 1, 0) })
+        MiniSurround.replace()
+      end, { nowait = true, desc = "Replace surrounding (visual)" })
 
       require("mini.pairs").setup()
 

@@ -206,7 +206,7 @@ return {
       -- Visual-mode sequences (after selecting text):
       --   s a X   -> [A]dd surrounding X around the selection   (e.g. `s a b` -> (…) )
       --   s d X   -> [D]elete surrounding X around the selection (e.g. `s d b`)
-      --   s c X Y -> [C]hange surrounding X to Y around selection (e.g. `s c b $`)
+      --   s r X Y -> [R]eplace surrounding X to Y around selection (e.g. `s r b $`)
       require("mini.surround").setup({
         mappings = {
           add = "",
@@ -220,11 +220,11 @@ return {
         },
       })
 
-      -- Visual-mode `s` sequences: `s a X` add, `s d X` delete, `s c X Y` change.
+      -- Visual-mode `s` sequences: `s a X` add, `s d X` delete, `s r X Y` replace.
       --
-      -- NOTE: `s` is a real prefix mapping (not empty). The `sa`/`sd`/`sc` maps
-      -- are given `nowait` so the `d`/`c` keys don't fall through to native
-      -- visual-mode operators while the prefix is being resolved.
+      -- NOTE: `s` is a real prefix mapping (not empty). The `sa`/`sd`/`sr` maps
+      -- are given `nowait` so the `d` key doesn't fall through to the native
+      -- visual-mode delete operator while the prefix is being resolved.
       --
       -- Delete/replace are chosen relative to the FIRST selection mark, so we
       -- must restore it before asking mini.surround to find the enclosing pair.
@@ -243,7 +243,7 @@ return {
         MiniSurround.delete()
       end, { nowait = true, desc = "Delete surrounding (visual)" })
 
-      vim.keymap.set("x", "sc", function()
+      vim.keymap.set("x", "sr", function()
         local start = vim.fn.getpos("'<")
         vim.cmd("normal! \27")
         vim.api.nvim_win_set_cursor(0, { start[2], math.max(start[3] - 1, 0) })

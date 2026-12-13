@@ -9,13 +9,9 @@ require("config.vimtex.config")
 require("config.highlight_groups.highlights")
 -- Panes parity (wrap/truncation glyph + divider color), port of emacs/panes.el
 require("config.general_functions").setup_pane_glyphs()
--- Set up LSP servers
-require("config.lsp.luals")
--- require("config.lsp.pylsp")
-
-vim.lsp.enable("basedpyright")
--- pulls in the autocommand for julials
-require("config.lsp.julials")
+-- Set up LSP servers: enables every <repo>/lsp/*.lua through vim.lsp.enable
+-- and broadcasts blink.cmp capabilities to all of them.
+require("config.native-lsp").setup()
 
 -- =============================================================================
 --  FEATURE TOGGLES
@@ -352,8 +348,9 @@ vim.api.nvim_create_user_command('JuliaToggle', function()
         end
         vim.notify("Julia LSP Stopped", vim.log.levels.INFO)
     else
-        -- If not running, attempt to start it
-        vim.cmd("LspStart julials")
+        -- If not running, start it (native API; the old code used the
+        -- nvim-lspconfig-only `:LspStart` command, which this config no longer has).
+        vim.lsp.enable("julials")
         vim.notify("Julia LSP Started", vim.log.levels.INFO)
     end
 end, {

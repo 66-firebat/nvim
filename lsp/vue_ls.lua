@@ -1,4 +1,3 @@
-local blink = require("blink.cmp")
 
 -- Function to get TypeScript SDK path (prefer local, fallback to global)
 local function get_typescript_sdk()
@@ -35,10 +34,4 @@ return {
         -- Remove TypeScript-specific settings to avoid conflicts with ts-ls
         -- Let the TypeScript Language Server handle TypeScript features
     },
-    -- capabilities = vim.tbl_deep_extend(
-    --     "force",
-    --     {},
-    --     vim.lsp.protocol.make_client_capabilities(),
-    --     blink.get_lsp_capabilities()
-    -- ),
 }

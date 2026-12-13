@@ -200,9 +200,13 @@ return {
       --  - ci'  - [C]hange [I]nside [']quote
       require("mini.ai").setup({ n_lines = 500 })
 
-      -- Surround (brackets, quotes, etc.) — VISUAL MODE ONLY, mapped to `s`.
+      -- Surround (brackets, quotes, etc.) — VISUAL MODE ONLY, prefixed by `s`.
       -- Bare `s` in NORMAL mode remains search-buffer-lines (keymaps.lua).
-      -- Select text in visual mode and press `s` to wrap the selection.
+      --
+      -- Visual-mode sequences (after selecting text):
+      --   s a X   -> [A]dd surrounding X around the selection   (e.g. `s a b` -> (…) )
+      --   s d X   -> [D]elete surrounding X around the selection (e.g. `s d b`)
+      --   s c X Y -> [C]hange surrounding X to Y around selection (e.g. `s c b $`)
       require("mini.surround").setup({
         mappings = {
           add = "",
@@ -215,9 +219,29 @@ return {
           suffix_next = "",
         },
       })
-      -- Visual-mode `s` -> add a surrounding around the selection.
-      vim.keymap.set("x", "s", [[:<C-u>lua MiniSurround.add("visual")<CR>]],
+
+      -- Helper: run a mini.surround action against the selection's surroundings.
+      -- `MiniSurround.delete()`/`replace()` find the surrounding that *covers* the
+      -- cursor, so we drop the visual marks, park the cursor at the start of the
+      -- (now-deleted) selection, and let mini.surround find the enclosing pair.
+      local function with_selection_surround(action)
+        -- Capture the selection's start before leaving visual mode.
+        local start = vim.fn.getpos("'<") -- [bufnum, lnum, col, off]
+        vim.cmd("normal! \27") -- leave visual mode
+        vim.api.nvim_win_set_cursor(0, { start[2], start[3] - 1 })
+        action()
+      end
+
+      -- Visual-mode `s` is now a prefix: `s a` add, `s d` delete, `s c` change.
+      vim.keymap.set("x", "s", "", { desc = "Surround prefix (a/d/c)" })
+      vim.keymap.set("x", "sa", [[:<C-u>lua MiniSurround.add("visual")<CR>]],
         { silent = true, desc = "Add surrounding (visual)" })
+      vim.keymap.set("x", "sd", function()
+        with_selection_surround(function() MiniSurround.delete() end)
+      end, { desc = "Delete surrounding (visual)" })
+      vim.keymap.set("x", "sc", function()
+        with_selection_surround(function() MiniSurround.replace() end)
+      end, { desc = "Replace surrounding (visual)" })
 
       require("mini.pairs").setup()
 

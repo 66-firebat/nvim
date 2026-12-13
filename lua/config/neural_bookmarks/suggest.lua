@@ -445,12 +445,17 @@ function M.cursor_word(line, col)
   return line:sub(start, stop - 1)
 end
 
-function M._rank_payload(line, names)
+function M._rank_payload(line, names, opts)
+  opts = opts or {}
   local cfg = nb_cfg()
   -- Context: `context_lines` total, split above/below the cursor.
   local ctx_lines = tonumber(cfg.context_lines) or 66
-  local buf = api.nvim_get_current_buf()
-  local row = api.nvim_win_get_cursor(0)[1]
+  -- The cursor/buffer are normally read live, but the ASYNC caller pre-captures
+  -- them BEFORE the picker opens (the picker becomes window 0, so reading live
+  -- here would sample the picker, not the file).  Pass them via opts to keep
+  -- the query anchored to the bookmarked line.
+  local buf = opts.buf or api.nvim_get_current_buf()
+  local row = opts.row or api.nvim_win_get_cursor(0)[1]
   local total = api.nvim_buf_line_count(buf)
   local half = math.floor(ctx_lines / 2)
   local first = math.max(1, row - half)
@@ -463,7 +468,7 @@ function M._rank_payload(line, names)
   -- Cursor position within the line, and the word sitting there.  The scorer
   -- uses this word (plus `query_context_words` either side) as the QUERY,
   -- instead of the whole line.
-  local col = api.nvim_win_get_cursor(0)[2]
+  local col = opts.col or api.nvim_win_get_cursor(0)[2]
   local cursor_word = M.cursor_word(line, col)
 
   return vim.json.encode({
@@ -542,6 +547,28 @@ function M.pick_name(line, on_choose)
   local raw_line = line
   local name_chars = tonumber(cfg.max_name_chars) or 70
 
+  -- Capture the cursor word ONCE, before the Snacks picker opens and takes
+  -- focus.  `build` runs again later (after the async ranking) when window 0
+  -- is the PICKER, not the file buffer — re-reading `nvim_win_get_cursor(0)`
+  -- there would return the picker's cursor and silently produce the WRONG
+  -- (or empty) seed, which is exactly the "'easy' disappeared after rebuild"
+  -- bug.  Pinning it here makes the seed stable across both build calls.
+  --
+  -- The same hazard applies to the RANK QUERY (`_rank_payload`), which must
+  -- stay anchored to the original buffer/line.  Capture buf+row+col here too,
+  -- so the async rank runs against the file even after the picker has focus.
+  local cursor_buf = api.nvim_get_current_buf()
+  local cursor_row = api.nvim_win_get_cursor(0)[1]
+  local cursor_col = api.nvim_win_get_cursor(0)[2]
+
+  local seed = M.cursor_word(line, cursor_col)
+  if not seed or seed == "" then
+    seed = line:match("^%s*(.-)%s*$")
+  end
+  if not seed or seed == "" then
+    seed = "bookmark" -- truly blank line: neutral, always-nonempty default
+  end
+
   -- Shorten a candidate for DISPLAY only.  `bookmark_suggest.py` already
   -- truncates the ranked names it returns, but the top-up names come straight
   -- from the store and can be arbitrarily long — without this the list mixed
@@ -574,6 +601,13 @@ function M.pick_name(line, on_choose)
       items[#items + 1] = { text = key, sim = sim or 0, line_text = raw_line }
     end
 
+    -- The WORD UNDER THE CURSOR is ALWAYS the first item, so it is the
+    -- initially-selected entry and stays selected across the async ranked
+    -- refresh (which re-runs `build` and resets selection to the top).  The
+    -- word is captured ONCE up front (see `seed` above) so it is stable even
+    -- when `build` is re-invoked after the picker has focus.
+    add(seed, 0)
+
     if ranked then
       for _, r in ipairs(ranked) do
         if #items >= max_results then
@@ -583,32 +617,6 @@ function M.pick_name(line, on_choose)
           add(r.name, r.score)
         end
       end
-    end
-
-    -- Seed with a DEFAULT name derived from the cursor word (or the trimmed
-    -- line) so the picker is never empty.  Three reasons:
-    --   1. Snacks shows a dead-end "No results" notification when a picker
-    --      opens with zero items, which is wrong for a name-ENTRY picker — you
-    --      must always be able to type a name.
-    --   2. On a fresh install the store is empty AND the async ranking has not
-    --      returned yet, so `build(nil)` would otherwise yield no items at all.
-    --   3. A sensible default means pressing Enter immediately (or typing to
-    --      filter) produces a usable name even if the scorer is unavailable.
-    -- `cursor_word(line, col)` is used with the CURRENT cursor column; the
-    -- line-level fallback is the trimmed line, truncated by `shorten`.
-    if #items == 0 then
-      local col = api.nvim_win_get_cursor(0)[2]
-      local seed = M.cursor_word(line, col)
-      if not seed or seed == "" then
-        seed = line:match("^%s*(.-)%s*$")
-      end
-      if not seed or seed == "" then
-        -- Truly blank line with nothing under the cursor: give a neutral,
-        -- always-nonempty placeholder so the picker still opens an editable
-        -- list (never empty -> never "No results").  Typing over it replaces it.
-        seed = "bookmark"
-      end
-      add(seed, 0)
     end
 
     if #items < max_results then
@@ -624,12 +632,19 @@ function M.pick_name(line, on_choose)
     -- is never a useful name and the picker now accepts typed text, so it was
     -- only ever a bad default.
 
-    table.sort(items, function(a, b)
-      if a.sim ~= b.sim then
-        return a.sim > b.sim
-      end
-      return a.text < b.text
-    end)
+    -- Sort everything EXCEPT the seed (index 1), which stays pinned at the top
+    -- so the cursor word remains the initially-selected item.  Ranked items
+    -- (high cosine) sort above historical names (sim 0).
+    if #items > 1 then
+      local seed_item = table.remove(items, 1)
+      table.sort(items, function(a, b)
+        if a.sim ~= b.sim then
+          return a.sim > b.sim
+        end
+        return a.text < b.text
+      end)
+      table.insert(items, 1, seed_item)
+    end
     return items
   end
 
@@ -778,7 +793,11 @@ function M.pick_name(line, on_choose)
       if not py then
         return
       end
-      local payload = M._rank_payload(line, names)
+      local payload = M._rank_payload(line, names, {
+        buf = cursor_buf,
+        row = cursor_row,
+        col = cursor_col,
+      })
       vim.system({ py, M._script_path() }, {
         stdin = payload,
         text = true,

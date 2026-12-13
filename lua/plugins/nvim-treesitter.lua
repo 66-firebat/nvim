@@ -6,32 +6,21 @@ return {
   config = function()
     require("nvim-treesitter").setup()
 
-    -- Find the name of parsers with:
-    --  := require("nvim-treesitter").get_available()
-    -- (LaTeX clashes with Vimtex)
-    local languages = { "bash",
-      "c", "cpp", "fish", "html", "java", "javascript", "lua", "markdown", "markdown_inline",
-      "python", "sql", "vimscript", "vimdoc" }
-
-    local filetypes = {}
-    for _, lang in ipairs(languages) do
-      for _, ft in ipairs(vim.treesitter.language.get_filetypes(lang)) do
-        table.insert(filetypes, ft)
-      end
-    end
-
-    vim.api.nvim_create_autocmd("FileType", {
-      pattern = filetypes,
-      callback = function()
-        vim.treesitter.start()
-        -- Folding DISABLED (treesitter foldmethod/foldexpr removed).
-        -- These forced `foldmethod = "expr"` which folded code by default;
-        -- re-enable by uncommenting the two lines below.
-        -- vim.wo[0][0].foldexpr = "v:lua.vim.treesitter.foldexpr()"
-        -- vim.wo[0][0].foldmethod = "expr"
-        -- Indentation is Experimental
-        -- vim.bo.indentexpr = "v:lua.require'nvim-treesitter'.indentexpr()"
-      end,
-    })
-  end
+    -- NOTE: treesitter is started for EVERY filetype by the catch-all
+    -- FileType autocmd in lua/config/autocmds.lua (vim.treesitter.start).
+    -- Do NOT reintroduce a per-language `languages = { ... }` list here: it
+    -- would be a no-op superset of that autocmd and would silently mislead
+    -- anyone trying to add/remove a language by editing it.
+    --
+    -- If you want to opt in per language instead, remove the autocmd in
+    -- autocmds.lua and add the explicit `pattern = filetypes` list here.
+    --
+    -- Find available parsers with:
+    --   := require("nvim-treesitter").get_available()
+    --
+    -- Installed outside the plugin (NVIM v0.12 uses data/site):
+    --   ~/.local/share/nvim/site/parser/
+    --   bash c(with nvim) cpp? html javascript latex lua(with nvim) markdown
+    --   markdown_inline nix python sql typst vim vimdoc yaml
+  end,
 }

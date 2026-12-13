@@ -234,9 +234,27 @@ vim.api.nvim_create_autocmd("LspAttach", {
 
 })
 
+-- Start treesitter for any filetype that has a parser installed.  This is the
+-- SINGLE source of truth for treesitter activation in this config — there is
+-- deliberately no per-language list in lua/plugins/nvim-treesitter.lua.
+--
+-- NOTE: vim.treesitter.start() THROWS ("Parser not found for buffer N")
+-- when a buffer's filetype has no parser — it does NOT no-op.  That would
+-- raise on every plain-text / terminal / oil / quickfix buffer, so we probe
+-- for an installed parser first.  The probe failing is expected and silent;
+-- a parser that EXISTS but is broken still raises loudly, which is the point.
 vim.api.nvim_create_autocmd("FileType", {
-  callback = function()
-    pcall(vim.treesitter.start)
+  group = vim.api.nvim_create_augroup("treesitter-start", { clear = true }),
+  callback = function(args)
+    local lang = vim.bo[args.buf].filetype
+    if lang == "" then
+      return
+    end
+    lang = vim.treesitter.language.get_lang(lang) or lang
+    if #vim.api.nvim_get_runtime_file("parser/" .. lang .. ".*", false) == 0 then
+      return -- no parser installed for this filetype: nothing to do
+    end
+    vim.treesitter.start(args.buf, lang)
   end,
 })
 

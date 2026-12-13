@@ -665,7 +665,7 @@ function M.pick_name(line, on_choose)
   -- list is emptied by `close()`, that returned nil every time — so the
   -- bookmark was never written even though a name looked selected.
   picker = Snacks.picker.pick({
-    title = "bookmark_ID",
+    title = "neural-bookmark",
     prompt = "%#PickerPrompt# 󰃀 %#PickerPromptStartCap# %#PickerPromptLabel#bookmark_ID%#PickerPromptEndCap#█ : %*",
     -- Custom preview: show the LINE being bookmarked.
     --

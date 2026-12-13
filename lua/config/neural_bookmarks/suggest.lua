@@ -100,6 +100,123 @@ function M._cached_path_is_current(cached)
   return false
 end
 
+-- Resolve the repo root (where flake.nix lives).  Helper shared by the
+-- sync and async finders so the flake path is computed in one place.
+local function repo_root()
+  return vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":h:h:h:h")
+end
+
+--- Notify the user that neural bookmarks is doing (or about to do) work.
+---
+--- The whole point of this helper is to explain WHY nvim could otherwise
+--- appear to hang: on a fresh machine `nix build` downloads/compiles the
+--- python env and can take a long time.  A `vim.notify` up front tells the
+--- user exactly what is being installed, and the async finder below runs the
+--- build in the background so the UI stays responsive.
+---@param title string
+---@param msg string
+---@param level integer? vim.log.levels.* (default INFO)
+function M._notify(title, msg, level)
+  vim.notify(msg, level or vim.log.levels.INFO, { title = title })
+end
+
+-- The `nix build` command line, so both the sync + async paths and the
+-- notification can agree on EXACTLY what is being run/installed.
+local function build_cmd_line(repo)
+  return { "nix", "build", "--no-link", "--print-out-paths", repo .. "#bookmarks-python" }
+end
+
+--- Resolve the python interpreter WITHOUT blocking the UI.
+---
+--- Mirrors `find_python` but:
+---   * notifies the user BEFORE running `nix build`, saying exactly what is
+---     being installed;
+---   * runs `nix build` in the BACKGROUND (vim.system callback) so a fresh
+---     machine's multi-minute install does not freeze nvim;
+---   * notifies again on completion (success path + store name, or failure).
+---
+--- `callback(path_or_nil)` is invoked exactly once, always on the main thread
+--- (vim.schedule), with the resolved python path or nil if unavailable.
+---@param callback fun(py: string?)
+function M.find_python_async(callback)
+  assert(type(callback) == "function", "find_python_async requires a callback")
+
+  -- Fast paths that need no build: cached, explicit config, or a valid cached
+  -- file that is still current.  These are synchronous but cheap (<100ms).
+  if py_cache ~= nil then
+    return callback(py_cache ~= "" and py_cache or nil)
+  end
+
+  local cfg = nb_cfg()
+  if cfg.python and cfg.python ~= "" and vim.fn.executable(cfg.python) == 1 then
+    py_cache = cfg.python
+    return callback(py_cache)
+  end
+
+  local cache_file = vim.fn.stdpath("cache") .. "/bookmark_python.txt"
+  local ok_read, lines = pcall(vim.fn.readfile, cache_file)
+  if ok_read and lines and lines[1] then
+    local p = vim.trim(lines[1]) .. "/bin/python3"
+    if vim.fn.executable(p) == 1 and M._cached_path_is_current(p) then
+      py_cache = p
+      return callback(py_cache)
+    end
+    -- Stale cache: fall through to the build path below.
+    pcall(vim.fn.delete, cache_file)
+  end
+
+  -- Need a real build.  Resolve repo/flake and the command line first.
+  local repo = repo_root()
+  local cmd = build_cmd_line(repo)
+
+  -- Notify BEFORE the build so the user knows what is happening and why nvim
+  -- might spend time here.  Include the exact command for transparency.
+  M._notify(
+    "neural bookmarks",
+    "Installing the bookmark-name model runtime:\n"
+      .. table.concat(cmd, " ")
+      .. "\n(runs in the background — you can keep working)",
+    vim.log.levels.INFO
+  )
+
+  -- Run the build ASYNCHRONOUSLY so it never blocks the UI.  On a fresh
+  -- machine this is the multi-minute `nix build` that previously froze nvim.
+  vim.system(cmd, { text = true }, function(res)
+    vim.schedule(function()
+      local store
+      if res and res.code == 0 then
+        local out = res.stdout or ""
+        for line in out:gmatch("[^\n]+") do
+          line = vim.trim(line)
+          if line:match("^/nix/store/.-python3")
+            and vim.fn.executable(line .. "/bin/python3") == 1 then
+            store = line
+          end
+        end
+      end
+
+      if store then
+        pcall(vim.fn.mkdir, vim.fn.stdpath("cache"), "p")
+        pcall(vim.fn.writefile, { store }, cache_file)
+        py_cache = store .. "/bin/python3"
+        M._notify("neural bookmarks", "Bookmark model runtime installed.", vim.log.levels.INFO)
+        return callback(py_cache)
+      end
+
+      -- Build failed or produced nothing usable — degrade gracefully (the
+      -- caller falls back to the plain text prompt, never an error).
+      py_cache = ""
+      M._notify(
+        "neural bookmarks",
+        "Could not install the bookmark model runtime "
+          .. "(name suggestions will fall back to plain text).",
+        vim.log.levels.WARN
+      )
+      return callback(nil)
+    end)
+  end)
+end
+
 function M.find_python()
   if py_cache ~= nil then
     return py_cache ~= "" and py_cache or nil
@@ -141,8 +258,7 @@ function M.find_python()
   -- repo root is FOUR levels up.  It previously looked two levels further (at
   -- the enclosing NixOS dotfiles repo) — that was wrong: the flake belongs to
   -- the nvim config, which is the path this resolves to now.
-  local here = debug.getinfo(1, "S").source:sub(2)
-  local repo = vim.fn.fnamemodify(here, ":h:h:h:h") -- <repo>
+  local repo = repo_root()
   if vim.fn.filereadable(repo .. "/flake.nix") == 0 then
     py_cache = ""
     return nil
@@ -151,9 +267,19 @@ function M.find_python()
   -- `.#bookmarks-python` is the DIRECTLY EXECUTABLE python env declared in
   -- flake.nix.  The devShell cannot be used here: mkShell output is a file, not
   -- an environment you can exec.
-  local out = vim.fn.systemlist({
-    "nix", "build", "--no-link", "--print-out-paths", repo .. "#bookmarks-python",
-  })
+  --
+  -- NOTE: this is a *synchronous/blocking* build (used by rank_names/tests).
+  -- The INTERACTIVE picker does NOT use this path — it calls
+  -- find_python_async so the build runs in the background and the UI stays
+  -- responsive.  We still notify here so the occasional blocking caller does
+  -- not silently freeze nvim.
+  local cmd = build_cmd_line(repo)
+  M._notify(
+    "neural bookmarks",
+    "Installing the bookmark-name model runtime:\n" .. table.concat(cmd, " "),
+    vim.log.levels.INFO
+  )
+  local out = vim.fn.systemlist(cmd)
   if vim.v.shell_error ~= 0 or not out or not out[1] then
     py_cache = ""
     return nil
@@ -416,6 +542,33 @@ function M.pick_name(line, on_choose)
         end
       end
     end
+
+    -- Seed with a DEFAULT name derived from the cursor word (or the trimmed
+    -- line) so the picker is never empty.  Three reasons:
+    --   1. Snacks shows a dead-end "No results" notification when a picker
+    --      opens with zero items, which is wrong for a name-ENTRY picker — you
+    --      must always be able to type a name.
+    --   2. On a fresh install the store is empty AND the async ranking has not
+    --      returned yet, so `build(nil)` would otherwise yield no items at all.
+    --   3. A sensible default means pressing Enter immediately (or typing to
+    --      filter) produces a usable name even if the scorer is unavailable.
+    -- `cursor_word(line, col)` is used with the CURRENT cursor column; the
+    -- line-level fallback is the trimmed line, truncated by `shorten`.
+    if #items == 0 then
+      local col = api.nvim_win_get_cursor(0)[2]
+      local seed = M.cursor_word(line, col)
+      if not seed or seed == "" then
+        seed = line:match("^%s*(.-)%s*$")
+      end
+      if not seed or seed == "" then
+        -- Truly blank line with nothing under the cursor: give a neutral,
+        -- always-nonempty placeholder so the picker still opens an editable
+        -- list (never empty -> never "No results").  Typing over it replaces it.
+        seed = "bookmark"
+      end
+      add(seed, 0)
+    end
+
     if #items < max_results then
       for _, bm in ipairs(Store.all()) do
         if #items >= max_results then
@@ -573,27 +726,35 @@ function M.pick_name(line, on_choose)
   -- install.  Requiring `#names > 0` here meant a first-ever bookmark got an
   -- empty picker.
   local want_rank = cfg.enabled ~= false
-  local py = want_rank and M.find_python() or nil
 
-  if py then
-    local payload = M._rank_payload(line, names)
-    vim.system({ py, M._script_path() }, {
-      stdin = payload,
-      text = true,
-      timeout = 15000,
-    }, function(res)
-      vim.schedule(function()
-        if not picker or picker.closed or not res or res.code ~= 0 then
-          return
-        end
-        local ranked = M._parse_results(res.stdout)
-        if not ranked then
-          return
-        end
-        seen = {}
-        pcall(function()
-          picker.opts.items = build(ranked)
-          picker:refresh()
+  if want_rank then
+    -- Resolve python ASYNCHRONOUSLY so a first-run `nix build` (which can take
+    -- minutes on a fresh machine) never freezes the picker or the UI.  The
+    -- picker is already open above and stays interactive; once the interpreter
+    -- is ready (or proven unavailable) we rank and refresh in place.
+    M.find_python_async(function(py)
+      if not py then
+        return
+      end
+      local payload = M._rank_payload(line, names)
+      vim.system({ py, M._script_path() }, {
+        stdin = payload,
+        text = true,
+        timeout = 15000,
+      }, function(res)
+        vim.schedule(function()
+          if not picker or picker.closed or not res or res.code ~= 0 then
+            return
+          end
+          local ranked = M._parse_results(res.stdout)
+          if not ranked then
+            return
+          end
+          seen = {}
+          pcall(function()
+            picker.opts.items = build(ranked)
+            picker:refresh()
+          end)
         end)
       end)
     end)

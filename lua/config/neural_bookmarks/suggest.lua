@@ -126,6 +126,43 @@ local function build_cmd_line(repo)
   return { "nix", "build", "--no-link", "--print-out-paths", repo .. "#bookmarks-python" }
 end
 
+--- Where the gcroot symlink lives, next to the cache file.
+--- This must stay stable: it is the single "root" that tells Nix GC to keep the
+--- built python env alive.  Removing this symlink is what allows a future GC
+--- to reclaim an old env.
+local function gcroot_path()
+  return vim.fn.stdpath("cache") .. "/bookmark_python.gcroot"
+end
+
+--- Register STORE (a /nix/store path) as an indirect garbage-collector root so
+--- `nix-collect-garbage` will NOT delete it.
+---
+--- The build uses `--no-link`, which creates NO gcroot on its own — so without
+--- this step the freshly built python env is immediately garbage-collectable,
+--- and the next use would re-run the (multi-minute) build.  `nix-store
+--- --add-root` writes a symlink at gcroot_path() and registers it as an
+--- indirect root that GC honors regardless of where the file lives.
+---
+--- Best-effort by design: if `nix-store` is unavailable or already-registered
+--- paths conflict, we just skip pinning — the env still WORKS this session, it
+--- just may be GC'd later and rebuilt then.
+---@param store string a resolved /nix/store path
+function M.pin_gcroot(store)
+  if not store or vim.fn.executable("nix-store") ~= 1 then
+    return false
+  end
+  local root = gcroot_path()
+  pcall(vim.fn.mkdir, vim.fn.stdpath("cache"), "p")
+  -- Remove any stale symlink first; --add-root refuses to overwrite an
+  -- existing link pointing elsewhere.
+  pcall(vim.uv.fs_unlink, root)
+  local ok, err = pcall(vim.fn.systemlist, { "nix-store", "--add-root", root, "-r", store })
+  if not ok or vim.v.shell_error ~= 0 then
+    return false
+  end
+  return vim.fn.filereadable(root) == 1 or vim.fn.isdirectory(root) == 1
+end
+
 --- Resolve the python interpreter WITHOUT blocking the UI.
 ---
 --- Mirrors `find_python` but:
@@ -198,6 +235,9 @@ function M.find_python_async(callback)
       if store then
         pcall(vim.fn.mkdir, vim.fn.stdpath("cache"), "p")
         pcall(vim.fn.writefile, { store }, cache_file)
+        -- Pin the built env as a gcroot so `nix-collect-garbage` keeps it and
+        -- we never re-pay the multi-minute build on the next use.
+        M.pin_gcroot(store)
         py_cache = store .. "/bin/python3"
         M._notify("neural bookmarks", "Bookmark model runtime installed.", vim.log.levels.INFO)
         return callback(py_cache)
@@ -316,6 +356,8 @@ function M.find_python()
 
   pcall(vim.fn.mkdir, vim.fn.stdpath("cache"), "p")
   pcall(vim.fn.writefile, { store }, cache_file)
+  -- Pin the built env as a gcroot so GC keeps it (see pin_gcroot).
+  M.pin_gcroot(store)
   py_cache = store .. "/bin/python3"
   return py_cache
 end

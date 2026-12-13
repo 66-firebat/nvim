@@ -142,8 +142,12 @@ return {
     keys = {
       { "/",     mode = { "n", "x", "o" },"/",              desc = "Flash" },
       -- { "S",     mode = { "n", "x", "o" }, function() require("flash").treesitter() end,        desc = "Flash Treesitter" },
-      { "r",     mode = "o",               function() require("flash").remote() end,            desc = "Remote Flash" },
-      { "R",     mode = { "o", "x" },      function() require("flash").treesitter_search() end, desc = "Treesitter Search" },
+      -- NOTE: `r`/`R` in operator-pending mode are DISABLED because they collide
+      -- with mini.surround's `sr` (replace), which runs its operator via `g@`
+      -- (operator-pending). Keeping flash's remote/treesitter operators on those
+      -- keys swallows the second key of `sr`'s two-key replace sequence.
+      -- { "r",     mode = "o",               function() require("flash").remote() end,            desc = "Remote Flash" },
+      -- { "R",     mode = { "o", "x" },      function() require("flash").treesitter_search() end, desc = "Treesitter Search" },
       -- { "<M-s>", mode = { "n" },           function() require("flash").jump() end,            desc = "Flash Jump" },
     },
   },
@@ -200,55 +204,30 @@ return {
       --  - ci'  - [C]hange [I]nside [']quote
       require("mini.ai").setup({ n_lines = 500 })
 
-      -- Surround (brackets, quotes, etc.) — VISUAL MODE ONLY, prefixed by `s`.
-      -- Bare `s` in NORMAL mode remains search-buffer-lines (keymaps.lua).
+      -- Surround (brackets, quotes, etc.). Canonical mini.surround keybinds,
+      -- now on `s` again because normal-mode `s` was freed (keymaps.lua moved the
+      -- fuzzy line-search picker to Alt+s).
       --
-      -- Visual-mode sequences (after selecting text):
-      --   s a X   -> [A]dd surrounding X around the selection   (e.g. `s a b` -> (…) )
-      --   s d X   -> [D]elete surrounding X around the selection (e.g. `s d b`)
-      --   s r X Y -> [R]eplace surrounding X to Y around selection (e.g. `s r b $`)
+      --   sa  -> [A]dd surrounding            (Normal: sa<motion><char>; Visual: sa<char>)
+      --   sd  -> [D]elete surrounding         (Normal: sd<char>, cursor inside)
+      --   sr  -> [R]eplace surrounding        (Normal: sr<old><new>, cursor inside)
+      --   sf/sF -> find right/left            sh -> highlight
+      --
+      -- NOTE: delete/replace (and find/highlight) act on the surrounding
+      -- COVERING THE CURSOR, not on a visual selection. Place the cursor inside
+      -- the pair and use `sd`/`sr`.
       require("mini.surround").setup({
         mappings = {
-          add = "",
-          delete = "",
-          find = "",
-          find_left = "",
-          highlight = "",
-          replace = "",
-          suffix_last = "",
-          suffix_next = "",
+          add = "sa",
+          delete = "sd",
+          find = "sf",
+          find_left = "sF",
+          highlight = "sh",
+          replace = "sr",
+          suffix_last = "l",
+          suffix_next = "n",
         },
       })
-
-      -- Visual-mode `s` sequences: `s a X` add, `s d X` delete, `s r X Y` replace.
-      --
-      -- NOTE: `s` is a real prefix mapping (not empty). The `sa`/`sd`/`sr` maps
-      -- are given `nowait` so the `d` key doesn't fall through to the native
-      -- visual-mode delete operator while the prefix is being resolved.
-      --
-      -- Delete/replace are chosen relative to the FIRST selection mark, so we
-      -- must restore it before asking mini.surround to find the enclosing pair.
-      -- The cleanest way: reselect the original range and let mini.surround's
-      -- Visual-aware `add` pick up its marks, but for delete/replace we simply
-      -- restore the `<` mark and jump back so `cover` finds the right pair.
-      vim.keymap.set("x", "sa", [[:<C-u>lua MiniSurround.add("visual")<CR>]],
-        { silent = true, nowait = true, desc = "Add surrounding (visual)" })
-
-      vim.keymap.set("x", "sd", function()
-        -- Restore cursor to the start of the selection (the `<` mark) so
-        -- `MiniSurround.delete()` finds the pair enclosing that point.
-        local start = vim.fn.getpos("'<")
-        vim.cmd("normal! \27") -- leave visual mode (without moving anything)
-        vim.api.nvim_win_set_cursor(0, { start[2], math.max(start[3] - 1, 0) })
-        MiniSurround.delete()
-      end, { nowait = true, desc = "Delete surrounding (visual)" })
-
-      vim.keymap.set("x", "sr", function()
-        local start = vim.fn.getpos("'<")
-        vim.cmd("normal! \27")
-        vim.api.nvim_win_set_cursor(0, { start[2], math.max(start[3] - 1, 0) })
-        MiniSurround.replace()
-      end, { nowait = true, desc = "Replace surrounding (visual)" })
 
       require("mini.pairs").setup()
 

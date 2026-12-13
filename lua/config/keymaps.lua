@@ -143,11 +143,10 @@ map("n", "<leader>e", M.oil_toggle, { desc = "Toggle oil at file dir" })
 map(ALT_MODES, "<M-z>", M.zoxide_travel, { desc = "Zoxide travel" })
 
 -- `s` -> fuzzy search the current buffer's lines (Emacs `s` / consult-line).
-map("n", "s", M.search_line_jump, { desc = "Search buffer lines" })
--- Alt+s -> the same search, available in EVERY Alt mode (a picker needs a
--- settled normal-mode context when launched from insert/terminal, so
--- M.search_line_jump normalises the mode itself before opening).
-map(ALT_MODES, "<M-s>", M.search_line_jump, { desc = "Search buffer lines" })
+-- `s` is now FREE in normal mode (reserved for mini.surround `sa`/`sd`/`sr`;
+-- see plugins/extra.lua). The line search lives on Alt+f (bound lower down
+-- across every Alt mode).
+-- map("n", "s", M.search_line_jump, { desc = "Search buffer lines" })
 -- `S` -> ripgrep the project (Emacs `S` / consult-ripgrep).
 map("n", "S", M.search_ripgrep_jump, { desc = "Ripgrep project" })
 
@@ -459,24 +458,14 @@ end
 install_movement_guards()
 
 -- =============================================================================
---  Flash jump (Alt+f)
+--  Line search (Alt+f)
 -- =============================================================================
---  FLASH MODES ONLY: normal, visual, select, operator-pending.
+--  Fuzzy search the current buffer's lines via the Snacks picker (formerly on
+--  `s`, which is now reserved for mini.surround's `sa`/`sd`/`sr`). Bound across
+--  every Alt mode so it can be launched from insert/terminal (the function
+--  normalises the mode itself before opening the picker).
 --
---  Flash is a jump-PROMPT UI — it reads a pattern, highlights candidate matches
---  and waits for a label.  That is meaningless (and disruptive) while typing,
---  and it cannot operate in a terminal, so it is deliberately NOT bound in
---  insert / replace / cmdline / terminal.  An earlier attempt to fake it in
---  insert mode with a word-move fallback was removed (the ESC prefix meant
---  so in insert mode the ESC was consumed first and the mapping never behaved
---  as intended.  Simpler and honest: no insert-mode binding.
---
-map({ "n", "x", "s", "o" }, "<M-f>", function()
-  local ok, err = pcall(M.flash_jump_f)
-  if not ok then
-    vim.notify("flash: " .. tostring(err), vim.log.levels.WARN)
-  end
-end, { desc = "Flash jump" })
+map(ALT_MODES, "<M-f>", M.search_line_jump, { desc = "Search buffer lines" })
 
 -- =============================================================================
 --  Insert-mode navigation

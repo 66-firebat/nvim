@@ -127,7 +127,7 @@ return {
         enabled = true,
         latex = {
           font_size = "Large",
-          packages = { "amsmath", "amssymb", "amsfonts", "amscd", "mathtools" },
+          packages = { "amsmath", "amssymb", "amsfonts", "amscd", "mathtools", "braket" },
         },
       },
       -- Higher resolution: the math image is a PDF (pdflatex output), and the

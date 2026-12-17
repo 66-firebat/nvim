@@ -520,7 +520,7 @@ return {
         -- Emulates config/neural_bookmarks/suggest.lua's confirm: prefer what
         -- was TYPED in the filter (an explicit command), and only fall back to
         -- the currently-selected history item when the field is empty.
-        Snacks.picker.command_history({
+        require("config.snacks_picker_definition").open_source("command_history", {
           title = "command-picker",
           confirm = function(p, item)
             -- Priority 1: the explicit text typed into the picker filter.

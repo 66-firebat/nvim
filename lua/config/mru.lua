@@ -819,7 +819,7 @@ function M.pick_buffers()
   end
 
   local picker
-  picker = require("snacks").picker.pick({
+  picker = require("config.snacks_picker_definition").open({
     -- NOTE: deliberately NO `source = "buffers"` — that would install Snacks'
     -- own buffers finder, which re-enumerates every buffer (sorted by
     -- `lastused`) and discards our `items`.  With a custom FINDER we own the
@@ -868,15 +868,23 @@ function M.pick_buffers()
         pcall(vim.api.nvim_win_set_buf, target, item.buf)
       end
     end,
-    win = {
-      input = {
-        keys = {
-          ["dd"] = "bufdelete",
-          ["<c-d>"] = { "bufdelete", mode = { "n", "i" } },
-        },
-      },
-      list = { keys = { ["dd"] = "bufdelete" } },
-    },
+    -- `<C-d>` body: delete the selected buffers (same logic as Snacks' built-in
+    -- bufdelete action).  `dd` is never bound.
+    delete = function(p)
+      p.preview:reset()
+      local non_buf = false
+      for _, item in ipairs(p:selected({ fallback = true })) do
+        if item.buf then
+          Snacks.bufdelete.delete(item.buf)
+        else
+          non_buf = true
+        end
+      end
+      if non_buf then
+        Snacks.notify.warn("Only open buffers can be deleted", { title = "Snacks Picker" })
+      end
+      p:refresh()
+    end,
   })
 
   -- Seed the cursor row SYNCHRONOUSLY, before the first render.

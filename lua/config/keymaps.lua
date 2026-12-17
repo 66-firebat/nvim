@@ -274,7 +274,7 @@ end, { desc = "Buffers (MRU)" })
 
 -- Recent files (Alt-r).
 map(ALT_MODES, "<M-r>", function()
-  Snacks.picker.recent()
+  require("config.snacks_picker_definition").open_source("recent")
 end, { desc = "Recent" })
 
 -- Copilot panel open.  Owned by the copilot.lua plugin (i-mode, key="<M-CR>"

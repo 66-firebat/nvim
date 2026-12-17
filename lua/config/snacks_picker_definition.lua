@@ -79,30 +79,42 @@ function M.open(spec)
   -- `<C-d>` body: the caller's `delete`, or the shared INFO notify.
   local delete = spec.delete or M.default_delete
 
+  -- Our `<C-d>` binding, merged INTO whatever `win` keys the caller (or a
+  -- built-in source) already defines.  Overwriting `win` would silently drop
+  -- keys such as git_status' <Tab>/<c-r> or undo's <c-y>.
+  local win = vim.deepcopy(spec.win or {})
+  win.input = win.input or {}
+  win.input.keys = vim.tbl_extend("force", win.input.keys or {}, {
+    ["<c-d>"] = {
+      function()
+        delete(Snacks.picker.get()[1])
+      end,
+      mode = { "n", "i" },
+    },
+  })
+  win.list = win.list or {}
+  win.list.keys = vim.tbl_extend("force", win.list.keys or {}, {
+    ["<c-d>"] = function()
+      delete(Snacks.picker.get()[1])
+    end,
+  })
+
   local opts = vim.tbl_extend("force", {}, spec, {
     delete = nil,
     layout = stacked_layout(),
     prompt = prompt(spec.title or spec.source or "picker"),
-    win = {
-      input = {
-        keys = {
-          ["<c-d>"] = {
-            function()
-              delete(Snacks.picker.get()[1])
-            end,
-            mode = { "n", "i" },
-          },
-        },
-      },
-      list = {
-        keys = {
-          ["<c-d>"] = function()
-            delete(Snacks.picker.get()[1])
-          end,
-        },
-      },
-    },
+    win = win,
   })
+
+  -- Leave terminal mode BEFORE opening.  Opening from a terminal buffer makes
+  -- the picker's input window inherit mode `t`, and Snacks' BufEnter handler
+  -- then leaves it in normal mode, so the picker never reaches insert.
+  -- `<C-\\><C-n>` is applied synchronously here (stopinsert alone only queues
+  -- the exit, too late).  Normal and visual origins are untouched.
+  if vim.fn.mode() == "t" then
+    vim.cmd("stopinsert")
+    vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes("<C-\\><C-n>", true, false, true), "nx", false)
+  end
 
   local picker = Snacks.picker.pick(opts)
 
@@ -116,6 +128,18 @@ function M.open(spec)
   end)
 
   return picker
+end
+
+--- Open a BUILT-IN snacks source (recent, git_status, git_branches, git_log,
+--- undo, ...) through the shared definition.  The source keeps its own finder,
+--- format, preview, confirm and win keys; the definition adds the shared
+--- layout, prompt, insert-on-open and `<C-d>` (INFO unless `extra.delete`).
+---@param source string  snacks source name, e.g. "recent" or "git_status"
+---@param extra? table   per-call overrides (e.g. `{ all = true }`, `main`)
+---@return snacks.Picker
+function M.open_source(source, extra)
+  local spec = vim.tbl_extend("force", { source = source, title = source }, extra or {})
+  return M.open(spec)
 end
 
 return M

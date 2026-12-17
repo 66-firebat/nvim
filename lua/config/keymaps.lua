@@ -37,7 +37,7 @@ vim.keymap.set("n", "<C-o>", jump.backward, { desc = "Jump back (jumplist)" })
 vim.keymap.set("n", "<C-i>", jump.forward, { desc = "Jump forward (jumplist)" })
 
 -- Set a mark, cleaning up any prior mark with the same name first.
-local SC = require("config.statuscolumn")
+local SC = require("config.neural_bookmarks.neural_interface")
 vim.keymap.set("n", "m", SC.set_mark, { desc = "Set mark (clean)" })
 
 -- Fast saving and quitting
@@ -193,9 +193,9 @@ end, { desc = "Stop LSP for current buffer with info" })
 vim.keymap.set({ "n", "x", "o" }, "\\", ";", { noremap = true, desc = "Repeat last f/t/F/T search" })
 
 -- Use the static single-char labels to jump to a line in the statuscolumn.
--- (Replaces the old vai.nvim jump; see lua/config/statuscolumn.lua)
+-- (Replaces the old vai.nvim jump; see lua/config/neural_bookmarks/neural_interface.lua)
 vim.keymap.set({ "n", "x", "v" }, ";", function()
-  require("config.statuscolumn").jump()
+  require("config.neural_bookmarks.neural_interface").jump()
 end, { noremap = true, desc = "[statuscolumn]: static-label line jump" })
 
 -- Jumps to marks (respecting mark column positions), recording to jumplist

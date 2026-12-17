@@ -194,7 +194,7 @@ return {
               wo = {
                 number = false,
                 signcolumn = "no",
-                statuscolumn = "%!v:lua.require('config.statuscolumn').render()",
+                statuscolumn = "%!v:lua.require('config.neural_bookmarks.neural_interface').render()",
               },
             },
             -- NO top border: this is the dashed rule directly ABOVE THE SEARCH
@@ -234,7 +234,7 @@ return {
                   wo = {
                     number = false,
                     signcolumn = "no",
-                    statuscolumn = "%!v:lua.require('config.statuscolumn').render()",
+                    statuscolumn = "%!v:lua.require('config.neural_bookmarks.neural_interface').render()",
                   },
                 },
                 -- NO top border (matches the global layout): removes the rule
@@ -306,7 +306,7 @@ return {
                   wo = {
                     number = false,
                     signcolumn = "no",
-                    statuscolumn = "%!v:lua.require('config.statuscolumn').render()",
+                    statuscolumn = "%!v:lua.require('config.neural_bookmarks.neural_interface').render()",
                   },
                 },
                 -- NO top border (matches the global + explorer layouts): removes

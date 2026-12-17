@@ -126,11 +126,11 @@ local function get_git_branch()
 end
 
 -- Scrollbar-thumb icon: the 8-band Nerd Font slice glyph for the cursor's
--- vertical position in the buffer (config/statuscolumn.lua `M.slice_icon`).
+-- vertical position in the buffer (config/neural_bookmarks/neural_interface.lua `M.slice_icon`).
 -- Replaces the filetype icon that used to sit here; the filetype icon now
 -- lives in the tabline, between each tab's index and its filename.
 local function scrollbar_thumb()
-  local ok, SC = pcall(require, "config.statuscolumn")
+  local ok, SC = pcall(require, "config.neural_bookmarks.neural_interface")
   if not ok or not SC or not SC.slice_icon then
     return ""
   end

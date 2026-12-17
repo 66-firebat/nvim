@@ -652,7 +652,7 @@ function M.setup(opts)
 
   -- Direct statuscolumn expression: re-evaluates on every redraw with NO
   -- statuscol.nvim tick-gated cache, so marks/labels/gitsigns update at once.
-  vim.o.statuscolumn = [[%{%v:lua.require('config.statuscolumn').render()%}]]
+  vim.o.statuscolumn = [[%{%v:lua.require('config.neural_bookmarks.neural_interface').render()%}]]
 end
 
 --- Entry point for the statuscolumn %{...} expression.  Builds the args table
@@ -667,7 +667,7 @@ function M.render()
 end
 
 --- Diagnostic: print the current mark state for the cursor line (run
---- `:lua require('config.statuscolumn').debug_marks()` to see which mark
+--- `:lua require('config.neural_bookmarks.neural_interface').debug_marks()` to see which mark
 --- would be shown and why).
 function M.debug_marks()
   local line = vim.fn.line(".")

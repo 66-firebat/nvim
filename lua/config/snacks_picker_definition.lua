@@ -47,7 +47,7 @@ local function stacked_layout()
         wo = {
           number = false,
           signcolumn = "no",
-          statuscolumn = "%!v:lua.require('config.statuscolumn').render()",
+          statuscolumn = "%!v:lua.require('config.neural_bookmarks.neural_interface').render()",
         },
       },
       -- Search bar: no top dashed line (matches the approved global layout).

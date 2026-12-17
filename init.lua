@@ -37,7 +37,7 @@ require("config.cursor").setup()
 -- preview pane.  Buffer navigation is now via the MRU buffer picker (<M-i>)
 -- and the tag-free statusline.
 -- Statuscolumn (direct render, no statuscol.nvim caching layer).
-require("config.statuscolumn").setup()
+require("config.neural_bookmarks.neural_interface").setup()
 
 -- Open a terminal on startup (instead of the default NVIM intro screen) whenever
 -- nvim starts with no file arguments and no named buffer.  This covers both the

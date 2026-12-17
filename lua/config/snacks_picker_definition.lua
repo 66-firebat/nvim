@@ -109,7 +109,7 @@ function M.open(spec)
   -- Leave terminal mode BEFORE opening.  Opening from a terminal buffer makes
   -- the picker's input window inherit mode `t`, and Snacks' BufEnter handler
   -- then leaves it in normal mode, so the picker never reaches insert.
-  -- `<C-\\><C-n>` is applied synchronously here (stopinsert alone only queues
+  -- `<C-\><C-n>` is applied synchronously here (stopinsert alone only queues
   -- the exit, too late).  Normal and visual origins are untouched.
   if vim.fn.mode() == "t" then
     vim.cmd("stopinsert")

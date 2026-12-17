@@ -85,6 +85,94 @@ map('n', '<leader>cd', save_cwd_to_file, { desc = '[oil]: open directory' })
 - oil-git.nvim
 	- In order to access the git branch feature, the feat/show-current-branch must be checked out https://github.com/malewicz1337/oil-git.nvim/issues/9#issuecomment-4506670468
 
+# Custom Pickers
+
+Every picker in this config opens through one shared definition,
+`lua/config/snacks_picker_definition.lua`. Nothing opens a snacks picker
+directly any more.
+
+## Why it exists
+
+Snacks pickers are configurable, but each call site was configuring them
+differently. That caused three real problems:
+
+- **Inconsistent keys.** Some pickers deleted with `dd`, some with `<C-d>`,
+  some not at all. Now `<C-d>` is the only delete key, and a picker with no
+  delete notifies `<C-d> unmapped for this picker` instead of doing nothing
+  silently.
+- **Inconsistent layout and mode.** Some pickers opened in normal mode, some
+  in insert mode, and each had its own layout. Now every picker shares one
+  stacked layout and opens in insert mode, from any origin mode.
+- **Settings that a caller could silently break.** A caller overriding `win`
+  would drop built-in keys, so the definition has to merge into `win` rather
+  than replace it.
+
+Centralising this means a fix lands in every picker at once, and a new picker
+gets the correct behaviour without re-deriving it.
+
+## The entry points
+
+| Function | Use it for |
+|---|---|
+| `open(spec)` | A custom picker: you supply `source`/`finder`, `format`, `confirm`, and optionally `delete`. |
+| `open_source(name, extra)` | A built-in snacks source (`recent`, `git_status`, `git_branches`, `git_log`, `undo`, `command_history`). The source keeps its own finder, format, preview and keys. |
+
+Both apply the same shared behaviour. Callers never pass `layout`, and the
+prompt is always the shared one.
+
+## What the definition guarantees
+
+- **Stacked layout**: preview on top, list in the middle, search bar last,
+  full editor height. Fixed; no caller can change it.
+- **Shared prompt**: one `picker_prompt(label)` template for every picker.
+- **Insert mode on open**, from any origin mode (see below).
+- **`<C-d>` is the only delete key.** A picker that supplies `delete` gets it;
+  otherwise `<C-d>` notifies `<C-d> unmapped for this picker`. `dd` is never
+  bound.
+- **Built-in keys are kept.** `open()` merges its `<C-d>` binding into the
+  caller's `win` keys, so `git_status`'s `<Tab>`/`<c-r>` and `undo`'s
+  `<C-y>`/`<C-S-y>` still work.
+
+## The terminal-mode problem
+
+This is the one non-obvious thing the definition has to handle.
+
+Opening a picker while the current buffer is a **terminal** left the picker's
+input window in **normal** mode, so the search bar never reached insert.
+
+The cause: the picker's input window inherits the terminal's mode `t`. Snacks'
+own `BufEnter` handler then schedules `startinsert!`, and that loses to the
+terminal's leave-terminal transition, leaving the window in normal mode.
+
+What does not work:
+
+- `vim.schedule(startinsert)`: the picker still ends in normal mode.
+- A nested second schedule, or re-asserting insert on the input's `BufEnter`:
+  both still ended in normal mode.
+- `stopinsert` alone: it only queues the exit, and the exit runs too late.
+
+What works: `open()` checks `vim.fn.mode() == "t"` **before** opening, and if
+so sends `<C-\><C-n>` synchronously with `feedkeys(..., "nx")`, then calls
+`Snacks.picker.pick`. Normal and visual origins are untouched.
+
+Because this lives in the definition, every picker gets it. No picker should
+call `stopinsert` or send `<C-\><C-n>` itself.
+
+## Adding a picker
+
+1. Built-in source: `open_source("<source>", { ...overrides })`. Do not call
+   `Snacks.picker.<name>()` directly.
+2. Custom picker: `open({ title = ..., finder = ..., format = ..., confirm = ...,
+   delete = function(picker) ... end })`, omitting `delete` if there is no
+   delete.
+3. Never pass `layout`, and never bind `dd`.
+
+## Known limits
+
+- **`undo` lists the current buffer's history.** From a terminal buffer there
+  is no history to show, so it opens nothing. The original `Snacks.picker.undo()`
+  behaves the same way; this is undo's behaviour, not the definition's.
+
 # Neural Bookmarks
 
 ## Overview

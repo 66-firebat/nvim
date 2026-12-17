@@ -87,6 +87,31 @@ map('n', '<leader>cd', save_cwd_to_file, { desc = '[oil]: open directory' })
 
 # Neural Bookmarks
 
+## Overview
+
+Bookmarks are named positions in a file that persist across sessions. They are
+set and used from these keys (these work in every mode listed in `ALT_MODES`,
+including normal, visual, insert and terminal):
+
+| Key | Action |
+|---|---|
+| `<M-m>m` | Toggle a bookmark on the cursor line. Adding one opens the naming picker. |
+| `<M-m><M-m>` | Browse every bookmark in the picker. |
+| `<C-d>` (in the picker) | Delete the selected bookmark(s). |
+
+When you add a bookmark, the naming picker opens in insert mode with **ranked
+name suggestions** drawn from the code under the cursor. Typing filters the
+list, and Enter accepts the highlighted name, or whatever you typed if nothing
+matches. The suggestions are computed in the background: the picker opens
+immediately, and the ranked list refreshes in place when it is ready. Settings live in
+`lua/config/neural_bookmarks/options.lua`, and the store is `bookmarks.json`
+in the Neovim data directory.
+
+The detail below covers the ranking model, the Nix environment, and the tuning
+parameters.
+
+## Naming
+
 When you save a bookmark, Neovim asks for a **name**. Historically that was a
 bare text prompt. It is now a Snacks picker pre-populated with **ranked
 suggestions**: candidate names are scored by semantic similarity against the

@@ -274,9 +274,10 @@ executable — so a plain `executable()` check happily reused the pre-spaCy
 environment, `import spacy` failed, and the suggester silently degraded. That
 actually happened.
 
-`_cached_path_is_current()` now asks Nix what the path *should* be and compares
-(~35 ms once the flake eval cache is warm). On mismatch the cache file is
-deleted and rebuilt. If you ever edit `flake.nix` while debugging and the
+`_cached_path_is_current_async()` asks Nix what the path *should* be and compares.
+It runs through `vim.system`, so the naming picker never waits on it: the picker
+opens immediately, and the ranked suggestions refresh once the check finishes.
+On mismatch the cache file is deleted and rebuilt. If you ever edit `flake.nix` while debugging and the
 suggestions look wrong, this is the mechanism to suspect — and deleting the
 cache file always forces a clean re-resolve:
 

@@ -775,7 +775,7 @@ return {
     {
       "<M-u>",
       function()
-        Snacks.picker.undo()
+        require("config.snacks_picker_definition").open_source("undo")
       end,
       desc = "Undo History",
     },

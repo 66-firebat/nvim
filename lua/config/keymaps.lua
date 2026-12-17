@@ -384,7 +384,7 @@ vim.keymap.set(GIT_CHORD_MODES, "<M-g>s", function()
     vim.cmd("Git status")
     return
   end
-  Snacks.picker.git_status()
+  require("config.snacks_picker_definition").open_source("git_status")
 end, { desc = "Git Status" })
 
 -- Paste the unnamed register in EVERY mode (Alt+y).
@@ -400,8 +400,12 @@ map(ALT_MODES, "<C-M-y>", M.paste_linewise, { desc = "Paste linewise after (all 
 -- live in one place).  Snacks loads eagerly (lazy = false), so Snacks.* is safe.
 -- all = true adds `--all` to `git branch`, so remote-tracking branches
 -- (origin/*, etc.) are listed alongside local ones.  Snacks defaults to local only.
-vim.keymap.set(GIT_CHORD_MODES, "<M-g>b", function() Snacks.picker.git_branches({ all = true }) end, { desc = "Git Branches (local + remote)" })
-vim.keymap.set(GIT_CHORD_MODES, "<M-g>l", function() Snacks.picker.git_log() end, { desc = "Git Log" })
+vim.keymap.set(GIT_CHORD_MODES, "<M-g>b", function()
+  require("config.snacks_picker_definition").open_source("git_branches", { all = true })
+end, { desc = "Git Branches (local + remote)" })
+vim.keymap.set(GIT_CHORD_MODES, "<M-g>l", function()
+  require("config.snacks_picker_definition").open_source("git_log")
+end, { desc = "Git Log" })
 vim.keymap.set("n", "<leader>gL", function() Snacks.picker.git_log_line() end, { desc = "Git Log Line" })
 vim.keymap.set("n", "<leader>gS", function() Snacks.picker.git_stash() end, { desc = "Git Stash" })
 vim.keymap.set("n", "<leader>gd", function() Snacks.picker.git_diff() end, { desc = "Git Diff (Hunks)" })

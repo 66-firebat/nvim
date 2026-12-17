@@ -100,6 +100,50 @@ function M._cached_path_is_current(cached)
   return false
 end
 
+--- Non-blocking variant of `_cached_path_is_current`.  Runs the SAME check
+--- (`nix build` must print the cached prefix; on failure, fall back to the
+--- import check) but through `vim.system`, so the naming picker never waits on
+--- `nix build` while it opens.  Calls `done(boolean)` on the main loop.
+---@param cached string  full path to bin/python3
+---@param done fun(current: boolean)
+function M._cached_path_is_current_async(cached, done)
+  local prefix = vim.fn.fnamemodify(cached, ":h:h")
+  local repo = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":h:h:h:h")
+
+  local function import_check()
+    -- The import check is the only fallback; run it async too.
+    if vim.fn.executable(cached) ~= 1 then
+      return vim.schedule(function() done(false) end)
+    end
+    local code = "import " .. table.concat(REQUIRED_IMPORTS, ", ")
+    vim.system({ cached, "-c", code }, { text = true }, function(res)
+      vim.schedule(function()
+        done(res ~= nil and res.code == 0)
+      end)
+    end)
+  end
+
+  if vim.fn.executable("nix") ~= 1 or vim.fn.filereadable(repo .. "/flake.nix") == 0 then
+    return import_check()
+  end
+
+  vim.system({
+    "nix", "build", "--no-link", "--print-out-paths", repo .. "#bookmarks-python",
+  }, { text = true }, function(res)
+    vim.schedule(function()
+      if not res or res.code ~= 0 then
+        return import_check()
+      end
+      for _, line in ipairs(vim.split(res.stdout or "", "\n", { plain = true })) do
+        if vim.trim(line) == prefix then
+          return done(true)
+        end
+      end
+      done(false)
+    end)
+  end)
+end
+
 -- Resolve the repo root (where flake.nix lives).  Helper shared by the
 -- sync and async finders so the flake path is computed in one place.
 local function repo_root()
@@ -194,13 +238,27 @@ function M.find_python_async(callback)
   local ok_read, lines = pcall(vim.fn.readfile, cache_file)
   if ok_read and lines and lines[1] then
     local p = vim.trim(lines[1]) .. "/bin/python3"
-    if vim.fn.executable(p) == 1 and M._cached_path_is_current(p) then
-      py_cache = p
-      return callback(py_cache)
+    if vim.fn.executable(p) == 1 then
+      -- Verify the cached path WITHOUT blocking the picker.  The callback runs
+      -- once the check finishes; the naming picker is already open meanwhile.
+      return M._cached_path_is_current_async(p, function(current)
+        if current then
+          py_cache = p
+          return callback(py_cache)
+        end
+        -- Stale cache: drop it and build fresh (same as before).
+        pcall(vim.fn.delete, cache_file)
+        M._build_python_async(callback)
+      end)
     end
-    -- Stale cache: fall through to the build path below.
+    -- Cached path missing on disk: fall through to the build path.
     pcall(vim.fn.delete, cache_file)
   end
+  M._build_python_async(callback)
+end
+
+--- The fresh-build path, factored out so the async cache check can reach it.
+function M._build_python_async(callback)
 
   -- Need a real build.  Resolve repo/flake and the command line first.
   local repo = repo_root()

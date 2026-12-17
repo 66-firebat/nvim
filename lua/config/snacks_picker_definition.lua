@@ -58,7 +58,7 @@ end
 
 --- Search-bar prompt, the same template snacks.lua uses for every picker.
 local function prompt(label)
-  return "%#PickerPrompt# 󰣕 %#PickerPromptStartCap# %#PickerPromptLabel#" .. label .. "%#PickerPromptEndCap#█ : %*"
+  return "%#PickerPrompt# 󰣕 %#PickerPromptStartCap#  %#PickerPromptLabel#" .. label .. "%#PickerPromptEndCap#█ : %*"
 end
 
 --- Default `<C-d>` body: a picker with no real delete just notifies.  Every

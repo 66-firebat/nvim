@@ -429,9 +429,13 @@ vim.api.nvim_create_autocmd({ "BufEnter", "WinEnter" }, {
   end,
 })
 
--- open help in vertical split
+-- open help in vertical split.
+-- Only `help`.  Quickfix used to be matched here too, which moved every qf
+-- window (including VimTeX's compile-error list, opened at the bottom by
+-- `botright cwindow`) to the far right, full height.  Quickfix stays where
+-- the plugin puts it.
 vim.api.nvim_create_autocmd("FileType", {
-  pattern = {"help", "qf"},
+  pattern = { "help" },
   command = "wincmd L",
 })
 

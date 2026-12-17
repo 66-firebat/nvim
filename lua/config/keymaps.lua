@@ -277,6 +277,11 @@ map(ALT_MODES, "<M-r>", function()
   require("config.snacks_picker_definition").open_source("recent")
 end, { desc = "Recent" })
 
+-- All commands (user and built-in, buffer-local ones only in their buffer).
+map(ALT_MODES, "<M-q>", function()
+  require("config.snacks_picker_definition").open_source("commands")
+end, { desc = "Commands" })
+
 -- Copilot panel open.  Owned by the copilot.lua plugin (i-mode, key="<M-CR>"
 -- in its panel config).  Kept here, commented, for reference only — do not
 -- enable or you'll double-bind it.

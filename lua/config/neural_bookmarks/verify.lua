@@ -326,15 +326,6 @@ function M.path_line_changed(path, lnum, snapshot, ctx, anchor)
 end
 
 --- Drop the extmark cache for BUF, or for every buffer when nil.
-function M.invalidate(buf)
-  if buf then
-    marks[buf] = nil
-    changed[buf] = nil
-  else
-    marks = {}
-    changed = {}
-  end
-end
 
 --- Create the extmark for BUF's bookmarks and record which ones no longer
 --- verify against their snapshot.  Cached per buffer until invalidated.
@@ -375,6 +366,33 @@ local function ensure_marks(buf)
   marks[buf] = m
   changed[buf] = ch
   return m
+end
+
+--- Rebuild the gutter cache for BUF from the store.  This is the ONE choke
+--- point: every mutation calls `invalidate`, which drops the old extmarks and
+--- re-derives them from Store.for_buf, so the gutter can never show a bookmark
+--- that the store no longer has.  The cost is paid only on change, never per
+--- redraw, so line_glyph stays a cheap table lookup.
+---@param buf integer
+local function rebuild(buf)
+  -- Drop the old extmarks for this buffer (they may belong to deleted
+  -- bookmarks), then re-create them from the authoritative store.
+  pcall(api.nvim_buf_clear_namespace, buf, ns, 0, -1)
+  marks[buf] = nil
+  changed[buf] = nil
+  ensure_marks(buf)
+end
+
+function M.invalidate(buf)
+  if buf then
+    rebuild(buf)
+  else
+    for b in pairs(marks) do
+      rebuild(b)
+    end
+    marks = {}
+    changed = {}
+  end
 end
 
 --- True when BUF's bookmark NAME no longer sits on the text it was made on.
@@ -421,7 +439,16 @@ end
 
 --- Number of bookmarks on the given 1-based line.
 function M.line_count(lnum, buf)
-  return M.line_map(buf)[lnum] or 0
+  -- Live from the store, not the extmark cache: `:delmarks`-style freshness
+  -- without any invalidation.  One pass over the buffer's bookmarks per call.
+  buf = buf or api.nvim_get_current_buf()
+  local count = 0
+  for _, bm in ipairs(Store.for_buf(buf)) do
+    if bm.lnum == lnum then
+      count = count + 1
+    end
+  end
+  return count
 end
 
 --- The statuscolumn glyph for a line, or nil.  Port of `bookmarks-line-glyph`.

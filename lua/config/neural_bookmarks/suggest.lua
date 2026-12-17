@@ -722,9 +722,9 @@ function M.pick_name(line, on_choose)
   -- `picker:current()` afterwards; because `pick()` is non-blocking and the
   -- list is emptied by `close()`, that returned nil every time — so the
   -- bookmark was never written even though a name looked selected.
-  picker = Snacks.picker.pick({
-    title = "neural-bookmark",
-    prompt = "%#PickerPrompt# 󰃀 %#PickerPromptStartCap# %#PickerPromptLabel#bookmark_ID%#PickerPromptEndCap#█ : %*",
+  picker = require("config.snacks_picker_definition").open({
+    -- Label for the shared search-bar prompt (the definition builds it).
+    title = "bookmark_ID",
     -- Custom preview: show the LINE being bookmarked.
     --
     -- Items are plain strings, so snacks' default FILE previewer raises

@@ -58,7 +58,7 @@ end
 
 --- Search-bar prompt, the same template snacks.lua uses for every picker.
 local function prompt(label)
-  return "%#PickerPrompt# 󰣕 %#PickerPromptStartCap#  %#PickerPromptLabel#" .. label .. "%#PickerPromptEndCap#█ : %*"
+  return "%#PickerPrompt# 󰣕 %#PickerPromptStartCap# %#PickerPromptLabel#" .. label .. "%#PickerPromptEndCap#█ : %*"
 end
 
 --- Default `<C-d>` body: a picker with no real delete just notifies.  Every
@@ -111,7 +111,7 @@ function M.open(spec)
   vim.schedule(function()
     if picker and picker.input and picker.input.win and picker.input.win:valid() then
       picker:focus("input")
-      vim.api.nvim_feedkeys("i", "n", false)
+      vim.cmd("startinsert")
     end
   end)
 

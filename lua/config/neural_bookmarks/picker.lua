@@ -162,25 +162,13 @@ function M.picker()
   if not ok or not Snacks.picker then
     return M.list()
   end
-  Snacks.picker.pick({
+  require("config.snacks_picker_definition").open({
     source = "bookmarks",
-    -- Delete the selected bookmark(s).  `dd` + `<C-d>` match the buffer
-    -- picker (config/mru.lua) so deletion feels the same across pickers.
-    -- The action re-runs the finder, so the deleted row disappears.
-    actions = {
-      bookmark_delete = function(picker)
-        M.action_delete(picker)
-      end,
-    },
-    win = {
-      input = {
-        keys = {
-          ["dd"] = "bookmark_delete",
-          ["<c-d>"] = { "bookmark_delete", mode = { "n", "i" } },
-        },
-      },
-      list = { keys = { ["dd"] = "bookmark_delete", ["<c-d>"] = "bookmark_delete" } },
-    },
+    -- `<C-d>` body: delete the selected bookmark(s).  `dd` is never bound.
+    -- action_delete re-runs the finder, so the deleted row disappears.
+    delete = function(picker)
+      M.action_delete(picker)
+    end,
   })
 end
 

@@ -838,6 +838,11 @@ function M.pick_buffers()
     -- still the origin panel (the picker float is shown later).  This keeps the
     -- preview inside the launching split and leaves the other split untouched.
     main = { current = true },
+    -- Select rank 2 BEFORE the first frame (Snacks calls on_show before render).
+    -- Setting it after open() returns is too late: the target is dropped.
+    on_show = function(p)
+      p.list:set_target(initial_row, 1, { force = true })
+    end,
     -- Render: "<rank>  <icon><name>"  (rank replaces the raw bufnr).
     -- Uses the SNAPSHOT rank so the numbers stay stable while the picker is
     -- open (they re-sync on the next open).
@@ -895,11 +900,6 @@ function M.pick_buffers()
   -- here records it on the list object before Snacks renders, so the very first
   -- frame already has rank 2 selected (`list:set_target` stores a target that
   -- `list:render` consumes on its first pass).
-  if picker and picker.list then
-    pcall(function()
-      picker.list:set_target(initial_row, 1, { force = true })
-    end)
-  end
 
   return picker
 end

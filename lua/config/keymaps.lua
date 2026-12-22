@@ -110,25 +110,16 @@ map("n", "<leader>rr", "<Plug>SlimeMotionSend}}", {
 
 -- FILE MANAGEMENT
 
--- Toggle a broot session at the current file's directory (Emacs `M-e`).
--- In a broot buffer it closes broot and returns to the buffer it was spawned
--- from; otherwise it spawns a full-size broot terminal there.
-map(ALT_MODES, "<M-e>", M.broot_toggle, { desc = "Toggle broot at file dir" })
+-- Snacks explorer rooted at the current FILE's directory (Alt+e).
+map(ALT_MODES, "<M-e>", function()
+  require("config.snacks_picker_definition").open_source("explorer", {
+    cwd = M.current_file_dir(),
+  })
+end, { desc = "Explorer at file dir" })
 
--- Snacks explorer, rooted at the current buffer's own shell directory.
---
--- MOVED off <M-e> so broot could take that slot; <M-E> (Alt+Shift+e) keeps it
--- in the same "explorer" family.  OSC 7 gives a per-buffer directory (stored in
--- vim.b.osc7_dir), which is what a terminal's "current directory" actually is;
--- ordinary file buffers fall back to the editor-global cwd.
-map(ALT_MODES, "<M-E>", function()
-  local dir = vim.b.osc7_dir
-  if dir and dir ~= "" and vim.fn.isdirectory(dir) == 1 then
-    Snacks.explorer({ cwd = dir })
-  else
-    Snacks.explorer()
-  end
-end, { desc = "Explorer" })
+-- Oil at the file's directory (Alt+Shift+e); a second press returns to the
+-- origin buffer.  Same toggle as <leader>e.
+map(ALT_MODES, "<M-E>", M.oil_toggle, { desc = "Toggle oil at file dir" })
 
 -- Toggle Oil at the current file's directory.
 -- In an oil buffer it closes it and returns to the buffer oil was spawned from;

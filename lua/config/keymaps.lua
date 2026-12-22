@@ -110,16 +110,16 @@ map("n", "<leader>rr", "<Plug>SlimeMotionSend}}", {
 
 -- FILE MANAGEMENT
 
--- Snacks explorer rooted at the current FILE's directory (Alt+e).
-map(ALT_MODES, "<M-e>", function()
+-- Oil at the file's directory (Alt+e); a second press returns to the origin
+-- buffer.  Same toggle as <leader>e.
+map(ALT_MODES, "<M-e>", M.oil_toggle, { desc = "Toggle oil at file dir" })
+
+-- Snacks explorer rooted at the current FILE's directory (Alt+Shift+e).
+map(ALT_MODES, "<M-E>", function()
   require("config.snacks_picker_definition").open_source("explorer", {
     cwd = M.current_file_dir(),
   })
 end, { desc = "Explorer at file dir" })
-
--- Oil at the file's directory (Alt+Shift+e); a second press returns to the
--- origin buffer.  Same toggle as <leader>e.
-map(ALT_MODES, "<M-E>", M.oil_toggle, { desc = "Toggle oil at file dir" })
 
 -- Toggle Oil at the current file's directory.
 -- In an oil buffer it closes it and returns to the buffer oil was spawned from;

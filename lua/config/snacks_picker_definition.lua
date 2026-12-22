@@ -120,12 +120,21 @@ function M.open(spec)
 
   -- Insert mode on open, from ANY mode.  Deferred so it runs after Snacks has
   -- focused the input; `i` is queued so it is not dropped mid-settle.
-  vim.schedule(function()
+  local function enter_insert()
     if picker and picker.input and picker.input.win and picker.input.win:valid() then
       picker:focus("input")
       vim.cmd("startinsert")
     end
-  end)
+  end
+  vim.schedule(enter_insert)
+
+  -- Some sources (the explorer) load their items asynchronously, and the
+  -- finished load moves focus to the list after the insert above.  If a
+  -- matcher task is still running, re-assert insert once it completes.
+  local task = picker and picker.matcher and picker.matcher.task
+  if task and task:running() then
+    task:on("done", vim.schedule_wrap(enter_insert))
+  end
 
   return picker
 end

@@ -78,6 +78,47 @@ local function setup_styling()
 end
 
 -- =============================================================================
+--  Enter insert mode whenever a terminal buffer is entered
+-- =============================================================================
+
+local function setup_enter_insert()
+  -- Every time a terminal buffer becomes current (buffer switch, window switch,
+  -- or returning from a picker) drop into terminal-job mode, so the terminal is
+  -- immediately usable.  `TermOpen` covers the first creation; this covers every
+  -- later entry, which Neovim does NOT do on its own.
+  --
+  -- Guards:
+  --   * only terminal buffers (`buftype == "terminal"`);
+  --   * only when the window is in normal mode ("n" or "nt", the latter being
+  --     a terminal window not yet in job mode).  A window already in job mode
+  --     ("t") is left alone, so this never re-enters job mode redundantly.
+  vim.api.nvim_create_autocmd({ "BufEnter", "WinEnter" }, {
+    group = vim.api.nvim_create_augroup("terminal-enter-insert", { clear = true }),
+    callback = function(ev)
+      if vim.bo[ev.buf].buftype ~= "terminal" then
+        return
+      end
+      -- Defer: `startinsert` issued during BufEnter/WinEnter is dropped because
+      -- the window is not yet fully current.  Run it on the next tick.
+      local buf = ev.buf
+      vim.schedule(function()
+        if vim.api.nvim_get_current_buf() ~= buf then
+          return
+        end
+        -- A terminal window that is not in job mode reports "nt" (normal in a
+        -- terminal), not "n", so accept both.  Anything else (already "t", or a
+        -- deliberate insert/visual) is left alone.
+        local mode = vim.api.nvim_get_mode().mode
+        if vim.bo[buf].buftype ~= "terminal" or (mode ~= "n" and mode ~= "nt") then
+          return
+        end
+        vim.cmd("startinsert")
+      end)
+    end,
+  })
+end
+
+-- =============================================================================
 --  Cursor appearance (config.cursor)
 -- =============================================================================
 
@@ -89,14 +130,9 @@ local function setup_cursor()
   -- cursor as insert mode (grey bar).  Only force it while the terminal JOB
   -- actually owns the keys (live mode contains "t").
   --
-  -- NOTE: intentionally REMOVED — an older handler did `startinsert` whenever a
-  -- terminal became current in Terminal-Normal mode, forcing Terminal-Job mode on
-  -- every BufEnter/WinEnter.  It broke scroll-up in fullscreen TUIs (pi, htop,
-  -- less, …) because `startinsert` re-enters Terminal-Job mode and re-follows the
-  -- terminal cursor, snapping the viewport back to the TUI's home/top row on each
-  -- alt-screen redraw.  Entering a terminal still starts in job mode via the
-  -- TermOpen `startinsert` above; a deliberate drop to normal mode (<Esc>/<C-;>)
-  -- is now left alone so you can scroll freely.
+  -- Entering a terminal (any BufEnter/WinEnter) starts in job mode via
+  -- setup_enter_insert() above; a deliberate drop to normal mode (<C-\><C-n>) is
+  -- left alone until the next entry.
   vim.api.nvim_create_autocmd({ "TermEnter", "TermOpen" }, {
     group = vim.api.nvim_create_augroup("TerminalCursor", { clear = true }),
     callback = function(ev)
@@ -255,6 +291,7 @@ end
 function M.setup()
   setup_autoclose()
   setup_styling()
+  setup_enter_insert()
   setup_cursor()
   setup_mru()
   setup_terminal_esc()

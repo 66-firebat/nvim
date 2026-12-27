@@ -3,7 +3,7 @@
 -- =============================================================================
 --  Every picker opened through `M.open` shares:
 --
---    * the stacked layout (preview on top, list, search bar last) — fixed, no
+--    * the split layout (preview left 50%, list right 50% + search bar) — fixed, no
 --      caller may override it;
 --    * insert mode on open, from ANY mode (set explicitly, not left to Snacks);
 --    * `<C-d>` as the ONLY delete key (`dd` is never bound).  A picker that
@@ -21,9 +21,11 @@ M.NO_DELETE_MSG = "<C-d> unmapped for this picker"
 
 local DELETE_ACTION = "delete_selected"
 
--- Fixed stacked layout: preview (top 50%), list (bottom 50%), search bar last.
--- Full height, row 1 (row 0 is the tabline).  Identical for every picker.
-local function stacked_layout()
+-- Fixed split layout: preview on the LEFT (50% width), list on the RIGHT (50%
+-- width) with the search bar under the list.  Identical for every picker.
+-- The preview's right edge is a vertical divider (`╎`, the config's `vert`
+-- fillchar).
+local function split_layout()
   return {
     reverse = false,
     preview = true,
@@ -39,19 +41,22 @@ local function stacked_layout()
       row = 0,
       col = 0,
       border = "none",
-      box = "vertical",
-      { win = "preview", height = 0.5, border = { "", "-", "", "", "", "", "", "" } },
+      box = "horizontal",
+      { win = "preview", width = 0.5, border = { "", "", "", "╎", "", "", "", "" } },
       {
-        win = "list",
-        border = { "", "-", "", "", "", "", "", "" },
-        wo = {
-          number = false,
-          signcolumn = "no",
-          statuscolumn = "%!v:lua.require('config.neural_bookmarks.neural_interface').render()",
+        box = "vertical",
+        {
+          win = "list",
+          border = { "", "", "", "", "", "", "", "" },
+          wo = {
+            number = false,
+            signcolumn = "no",
+            statuscolumn = "%!v:lua.require('config.neural_bookmarks.neural_interface').render()",
+          },
         },
+        -- Search bar under the list, no border.
+        { win = "input", height = 1, border = { "", "", "", "", "", "", "", "" } },
       },
-      -- Search bar: no top dashed line (matches the approved global layout).
-      { win = "input", height = 1, border = { "", "", "", "", "", "", "", "" } },
     },
   }
 end
@@ -101,7 +106,7 @@ function M.open(spec)
 
   local opts = vim.tbl_extend("force", {}, spec, {
     delete = nil,
-    layout = stacked_layout(),
+    layout = split_layout(),
     prompt = prompt(spec.title or spec.source or "picker"),
     win = win,
   })

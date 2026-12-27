@@ -183,25 +183,28 @@ return {
           row = 0,
           col = 0,
           border = "none",
-          box = "vertical",
-            { win = "preview", height = 0.5, border = { "", "-", "", "", "", "", "", "" } },
-            {
-              win = "list",
-              -- Keep the list's top border: the rule between the preview and the
-              -- list stays.  The line above the SEARCH BAR is the `input`
-              -- window's top border, which is removed below.
-              border = { "", "-", "", "", "", "", "", "" },
-              wo = {
-                number = false,
-                signcolumn = "no",
-                statuscolumn = "%!v:lua.require('config.neural_bookmarks.neural_interface').render()",
+          box = "horizontal",
+          { win = "preview", width = 0.5, border = { "", "", "", "╎", "", "", "", "" } },
+          {
+            box = "vertical",
+              {
+                win = "list",
+                -- Keep the list's top border: the rule between the preview and the
+                -- list stays.  The line above the SEARCH BAR is the `input`
+                -- window's top border, which is removed below.
+                border = { "", "-", "", "", "", "", "", "" },
+                wo = {
+                  number = false,
+                  signcolumn = "no",
+                  statuscolumn = "%!v:lua.require('config.neural_bookmarks.neural_interface').render()",
+                },
               },
-            },
-            -- NO top border: this is the dashed rule directly ABOVE THE SEARCH
-            -- BAR.  Border arrays are 8 chars clockwise from top-left, so index
-            -- 2 is the TOP edge: { "", "-", "", ... }.  Every other side was
-            -- already "", so the input window is now fully borderless.
-            { win = "input", height = 1, border = { "", "", "", "", "", "", "", "" } },
+              -- NO top border: this is the dashed rule directly ABOVE THE SEARCH
+              -- BAR.  Border arrays are 8 chars clockwise from top-left, so index
+              -- 2 is the TOP edge: { "", "-", "", ... }.  Every other side was
+              -- already "", so the input window is now fully borderless.
+              { win = "input", height = 1, border = { "", "", "", "", "", "", "", "" } },
+          },
         },
       },
       prompt = picker_prompt("search"),
@@ -211,7 +214,7 @@ return {
         explorer = {
           -- One-line prompt: icon + picker label, then the typed search text.
           prompt = picker_prompt("explorer"),
-          -- Same stacked 50% bottom picker as the global layout.
+          -- Same 50/50 side-by-side picker as the global layout.
           layout = {
             reverse = false,
             preview = true,
@@ -225,21 +228,24 @@ return {
               row = 0,
               col = 0,
               border = "none",
-              box = "vertical",
-                { win = "preview", height = 0.5, border = { "", "-", "", "", "", "", "", "" } },
-                {
-                  win = "list",
-                  -- Keep the list's top border (see the global layout above).
-                  border = { "", "-", "", "", "", "", "", "" },
-                  wo = {
-                    number = false,
-                    signcolumn = "no",
-                    statuscolumn = "%!v:lua.require('config.neural_bookmarks.neural_interface').render()",
+              box = "horizontal",
+              { win = "preview", width = 0.5, border = { "", "", "", "╎", "", "", "", "" } },
+              {
+                box = "vertical",
+                  {
+                    win = "list",
+                    -- Keep the list's top border (see the global layout above).
+                    border = { "", "-", "", "", "", "", "", "" },
+                    wo = {
+                      number = false,
+                      signcolumn = "no",
+                      statuscolumn = "%!v:lua.require('config.neural_bookmarks.neural_interface').render()",
+                    },
                   },
-                },
-                -- NO top border (matches the global layout): removes the rule
-                -- directly above the search bar.
-                { win = "input", height = 1, border = { "", "", "", "", "", "", "", "" } },
+                  -- NO top border (matches the global layout): removes the rule
+                  -- directly above the search bar.
+                  { win = "input", height = 1, border = { "", "", "", "", "", "", "", "" } },
+              },
             },
           },
           -- Git info per entry.  Snacks gets this from `git status --porcelain`
@@ -280,7 +286,7 @@ return {
           end,
         },
         -- The built-in `lines` source uses the ivy preset (bottom-anchored, its
-        -- own layout).  Clear that preset and use the same stacked 50% picker as
+        -- own layout).  Clear that preset and use the same 50/50 side-by-side picker as
         -- the rest, so `s` matches the other pickers.
         lines = {
           layout = {
@@ -297,21 +303,24 @@ return {
               row = 0,
               col = 0,
               border = "none",
-              box = "vertical",
-                { win = "preview", height = 0.5, border = { "", "-", "", "", "", "", "", "" } },
-                {
-                  win = "list",
-                  -- Keep the list's top border (see the global layout above).
-                  border = { "", "-", "", "", "", "", "", "" },
-                  wo = {
-                    number = false,
-                    signcolumn = "no",
-                    statuscolumn = "%!v:lua.require('config.neural_bookmarks.neural_interface').render()",
+              box = "horizontal",
+              { win = "preview", width = 0.5, border = { "", "", "", "╎", "", "", "", "" } },
+              {
+                box = "vertical",
+                  {
+                    win = "list",
+                    -- Keep the list's top border (see the global layout above).
+                    border = { "", "-", "", "", "", "", "", "" },
+                    wo = {
+                      number = false,
+                      signcolumn = "no",
+                      statuscolumn = "%!v:lua.require('config.neural_bookmarks.neural_interface').render()",
+                    },
                   },
-                },
-                -- NO top border (matches the global + explorer layouts): removes
-                -- the rule directly above the search bar.
-                { win = "input", height = 1, border = { "", "", "", "", "", "", "", "" } },
+                  -- NO top border (matches the global + explorer layouts): removes
+                  -- the rule directly above the search bar.
+                  { win = "input", height = 1, border = { "", "", "", "", "", "", "", "" } },
+              },
             },
           },
         },
